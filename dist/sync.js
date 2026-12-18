@@ -17,7 +17,7 @@ async function connectGoogle(){
 }
 function syncMenu(){
  const p=pending()
- let content='<p>Bring events from your primary calendar into Dayframe. Review changes before publishing them to Google.</p><button type="button" id="connectGoogle" class="primary" onclick="connectGoogle()">Connect Google Calendar</button><p>Choose your Google account and approve event access. You can disconnect any time.</p>'
+ let content='<p>Bring events from your primary calendar into Dayframe. Review changes before publishing them to Google.</p><button type="button" id="connectGoogle" class="primary" onclick="window.connectGoogle()">Connect Google Calendar</button><p>Choose your Google account and approve event access. You can disconnect any time.</p>'
  if(linked)content='<p>Connected to Google Calendar · Primary calendar</p><p>'+p.length+' changes in this view, including '+p.filter(e=>db.deleted.includes(e)).length+' deletions.</p>'+p.map(e=>'<div class=cut>'+(db.deleted.includes(e)?'Delete':e.g?'Update':'Add')+' · '+esc(e.n)+' · '+e.d+'</div>').join('')+row(B('sync','Refresh','syncNow(false)','')+B('','Publish changes','syncNow(true)','primary'))+'<hr>'+pick('Editing mode','mode',['Draft','Live'],db.sync)+'<p>Live automatically sends edits and deletions in the displayed dates while Dayframe is open. All-day, overnight and shared meetings stay in Google.</p>'+foot('Save mode',B('','Disconnect','disconnect()'))
  openBox('Google Calendar',content+'<hr>'+B('planner','Export week (.ics)','exportWeek()')+'<p>Importing a calendar file may duplicate existing Google events.</p>',f=>{if(linked){db.sync=f.mode;save();render();modal.close();queueSync()}})
 }
