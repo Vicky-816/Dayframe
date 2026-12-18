@@ -1,15 +1,16 @@
 const logged=e=>Number.isFinite(e.actual)?Math.max(0,e.actual):(e.status==='Completed'?e.t-e.s:0)
 function stats(a,now=new Date()){
- let planned=0,actual=0,done=0,missed=0,partial=0,skipped=0
+ let planned=0,actual=0,done=0,missed=0,pendingCount=0,partial=0,skipped=0
  for(const e of a){
   planned+=e.t-e.s
   actual+=logged(e)
   if(e.status==='Completed')done++
+  else if(e.status==='Pending')pendingCount++
   else if(e.status==='Skipped')skipped++
   else if(e.status==='Partial'||logged(e))partial++
   else if(e.id!==db.focus?.id&&dateEnd(e)<=now)missed++
  }
- return {planned,actual,done,missed,partial,skipped,rate:a.length?Math.round(100*done/a.length):null}
+ return {planned,actual,done,missed,pendingCount,partial,skipped,rate:a.length?Math.round(100*done/a.length):null}
 }
 function dateEnd(e){let t=date(e.d);t.setHours(0,e.t,0,0);return t}
 function streak(k,d){
@@ -44,7 +45,7 @@ function report(delta=0){
  db.blocks.map(b=>'<option value="'+b.k+'" '+(filter===b.k?'selected':'')+'>'+esc(b.n)+'</option>').join('')+'</select></div>'
  h+='<div class="row spread range-nav">'+B('left','','report(-1)','plain','Previous period')+'<b>'+label+'</b>'+B('right','','report(1)','plain','Next period')+'</div>'
  h+='<div class=summary>'+[[r.rate==null?'—':r.rate+'%','Completed'],[r.done+' / '+a.length,'Done'],[dur(r.actual),'Logged'],[dur(r.planned),'Planned']].map(([v,l])=>'<div><b>'+v+'</b><small>'+l+'</small></div>').join('')+'</div>'
- h+='<p class=breakdown>'+(a.length?r.partial+' partial · '+r.skipped+' skipped · '+r.missed+' missed':'No sessions scheduled in this period.')+'</p>'
+ h+='<p class=breakdown>'+(a.length?r.pendingCount+' pending · '+r.partial+' partial · '+r.skipped+' skipped · '+r.missed+' missed':'No sessions scheduled in this period.')+'</p>'
  if(period==='Day')h+=B('planner','Open this day',"view=1;go(anchor)",'open-day')
  h+='<div class="row spread"><h3>'+fmt(base,{month:'long',year:'numeric'})+'</h3>'+B('','Today','anchor=today();report()','plain')+'</div>'
  const byDate=new Map()
@@ -76,10 +77,6 @@ function report(delta=0){
  openBox('Insights',h)
  modal.scrollTop=0
 }
-function quick(e){
- if(db.focus?.id===e.id){finishTimer();return}
- change(()=>{if(e.status==='Completed'){e.status=e.beforeDone||'';delete e.beforeDone}else{e.beforeDone=e.status;e.status='Completed'}})
-}
 let pendingTap
 function tapSession(e,ev){
  let prev=pendingTap
@@ -91,11 +88,6 @@ function tapSession(e,ev){
  clearTimeout(prev?.timeout)
  pendingTap={at:performance.now(),id:e.id,x:ev.clientX,y:ev.clientY,timeout:setTimeout(()=>{pendingTap=null;if(!modal.open&&find(e.id))editor(find(e.id))},310)}
 }
-function controls(e,short,wide){
- let done=e.status==='Completed'
- return '<span class=actions>'+(!short&&wide&&!done?B(db.focus?.id===e.id?'clock':'play','','startQuick(this)','plain',db.focus?.id===e.id?(db.focus.start?'Pause focus':'Resume focus'):'Focus'):'')+B(done?'check':'','','quick(find(this.closest(\'.block\').dataset.id))','plain mark '+(done?'checked':''),done?'Reopen session':'Mark complete')+'</span>'
-}
-function startQuick(el){let id=el.closest('.block').dataset.id;if(db.focus?.id===id)pauseTimer();else focusStart(id)}
 let lastScroll=0,distance=0
 sc.addEventListener('scroll',()=>{
  let dy=sc.scrollTop-lastScroll;lastScroll=sc.scrollTop

@@ -102,7 +102,7 @@ function validateBackup(v){
  const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
  const text=x=>typeof x==='string'
  const goodId=x=>text(x)&&/^[a-z0-9-]+$/i.test(x)
- const status=x=>x==null||['','Completed','Partial','Skipped','Planned'].includes(x)
+ const status=x=>x==null||['','Completed','Partial','Skipped','Pending','Planned'].includes(x)
  const validDay=d=>d===''||text(d)&&/^\d{4}-\d\d-\d\d$/.test(d)&&iso(date(d))===d
  const event=e=>goodId(e.id)&&integer(e.k,0,v.blocks.length-1)&&text(e.n)&&validDay(e.d)&&
   integer(e.s,0,1439)&&integer(e.t,e.s+1,1440)&&status(e.status)&&status(e.beforeDone)&&
@@ -112,6 +112,7 @@ function validateBackup(v){
  if(!Array.isArray(v.blocks)||v.blocks.length<8||!v.blocks.every((b,i)=>b.k===i&&text(b.n)&&types.includes(b.i)&&integer(b.c,0,7)&&integer(b.len,5,1440)&&integer(b.goal,0,1440))||
   !events(v.events)||!events(v.deleted)||!Array.isArray(v.templates)||!v.templates.every(t=>text(t.n)&&events(t.a))||
   ![60,80,100,120].includes(v.h)||![5,10,15,30].includes(v.snap))throw Error('Invalid backup')
+ delete v.widgetToken
  delete v.focus
  v.sync='Draft'
  v.mode=v.mode==='Swap'?'Swap':'Push'
@@ -120,6 +121,6 @@ function validateBackup(v){
 async function restore(input){
  try{
   const v=validateBackup(JSON.parse(await input.files[0].text()))
-  if(confirm('Replace this browser’s plan with '+v.events.length+' sessions? Sync will return to Draft and the focus timer will stop.'))change(()=>{db=v})
+  if(confirm('Replace this browser’s plan with '+v.events.length+' sessions? Sync will return to Draft and the focus timer will stop.'))change(()=>{v.widgetToken=db.widgetToken;db=v})
  }catch{$('#error').textContent='Invalid backup. Your plan was kept.'}
 }

@@ -62,6 +62,10 @@ module.exports=async function handler(req,res){
   res.setHeader('Set-Cookie',[clear,setSession(generation,state.binding)])
   return back('connected')
  }
+ if(req.method==='POST'&&action==='feed'){
+  if(!/^[0-9a-f]{64}$/.test(req.body?.token||''))return json(401,{error:'Pair again'})
+  return await require('../widgets')(action,req.body,store,await store.read(),owner,json)
+ }
  if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-dayframe']!=='1')return json(403,{error:'Invalid origin'})
  if(!binding)return json(401,{error:'Unlock Dayframe first'})
  if(action==='logout'){
@@ -85,6 +89,7 @@ module.exports=async function handler(req,res){
   return json(200,{connected:false})
  }
  if(!current)return reconnect()
+ if(['pair','unpair','updateWidgets'].includes(action))return await require('../widgets')(action,req.body,store,current,owner,json)
  if(action!=='events'&&action!=='device')return json(400,{error:'Unknown action'})
  const {s='',method,data,tag}=req.body||{}
  if(action==='events'&&!(method==='GET'&&s.startsWith('?')||method==='POST'&&s===''||['PATCH','DELETE'].includes(method)&&/^\/[a-zA-Z0-9_-]+$/.test(s)&&tag))return json(400,{error:'Invalid operation'})

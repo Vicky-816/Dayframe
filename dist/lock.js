@@ -51,7 +51,7 @@ const Locker=(()=>{
   reload.onclick=()=>location.reload()
   const backup=document.createElement('button')
   backup.textContent='Download backup'
-  backup.onclick=()=>download(JSON.stringify(db),'dayframe.json')
+  backup.onclick=()=>download(JSON.stringify({...db,widgetToken:undefined}),'dayframe.json')
   warning.append(backup,reload)
  }
  function savePlan(plan){
@@ -139,7 +139,7 @@ const Locker=(()=>{
    if(e.key==='dayframe.lockNow'||!e.key||e.key===device&&e.newValue!==proof)lock()
   })
   ready=true
-  for(const name of ['seed','app','planner','progress','sync']){
+  for(const name of ['seed','app','planner','daily','progress','sync']){
    await new Promise((resolve,reject)=>{
     const script=document.createElement('script');script.src=name+'.js'
     script.onload=resolve;script.onerror=reject;document.body.append(script)
@@ -148,7 +148,7 @@ const Locker=(()=>{
   if(locked)return
   initial=null
   document.documentElement.classList.add('openPlan')
-  jumpNow()
+  jumpNow();initDaily()
   window.addEventListener('beforeunload',ev=>{if(unsaved){ev.preventDefault();ev.returnValue=''}})
   window.addEventListener('pagehide',()=>document.documentElement.classList.remove('openPlan'))
   window.addEventListener('pageshow',ev=>{if(ev.persisted)location.reload()})

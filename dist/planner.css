@@ -7,3 +7,14 @@
 #results button:hover{background:var(--side)}
 #saveWarning:not(:empty){top:auto;bottom:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:max(12px,env(safe-area-inset-bottom))}
 #saveWarning button{color:var(--ink)}
+.air{position:absolute;right:16px;transform:translateY(-50%);color:var(--mut);font-size:11px;line-height:1;pointer-events:none;background:var(--bg);padding:0 5px}
+.review-item{padding:13px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.review-item small{display:block;margin:3px 0 9px}
+.review-item button{flex:1;padding:10px 6px;font-size:13px}
+.review-item s{color:var(--mut)}
+.col{-webkit-touch-callout:none;user-select:none}
+@media(max-width:460px){
+ #head .daily-review svg{display:none}
+ #head .daily-review{color:var(--accent);font-size:13px;font-weight:600}
+ #head h3{min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
