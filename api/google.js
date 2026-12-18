@@ -85,9 +85,9 @@ module.exports=async function handler(req,res){
   return json(200,{connected:false})
  }
  if(!current)return reconnect()
- if(action!=='events')return json(400,{error:'Unknown action'})
+ if(action!=='events'&&action!=='device')return json(400,{error:'Unknown action'})
  const {s='',method,data,tag}=req.body||{}
- if(!(method==='GET'&&s.startsWith('?')||method==='POST'&&s===''||['PATCH','DELETE'].includes(method)&&/^\/[a-zA-Z0-9_-]+$/.test(s)&&tag))return json(400,{error:'Invalid operation'})
+ if(action==='events'&&!(method==='GET'&&s.startsWith('?')||method==='POST'&&s===''||['PATCH','DELETE'].includes(method)&&/^\/[a-zA-Z0-9_-]+$/.test(s)&&tag))return json(400,{error:'Invalid operation'})
  async function renew(){
   const info=await exchange({grant_type:'refresh_token',refresh_token:current.refresh})
   if(info.error==='invalid_grant'){
@@ -107,6 +107,13 @@ module.exports=async function handler(req,res){
   if(!await renew())return reconnect()
  }
  res.setHeader('Set-Cookie',setSession(current.generation))
+ if(action==='device'){
+  // Stable across reauthorization, separate from vault and cookie keys.
+  const id=req.body?.id
+  if(typeof id!=='string'||!/^[a-f0-9]{64}$/.test(id))return json(400,{error:'Invalid device'})
+  const key=crypto.hkdfSync('sha256',client_secret,owner,'dayframe-local-v2:'+id,32)
+  return json(200,{key:Buffer.from(key).toString('base64')})
+ }
  const path='https://www.googleapis.com/calendar/v3/calendars/primary/events'
  let suffix=s
  if(method==='GET'){

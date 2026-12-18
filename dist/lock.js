@@ -1,6 +1,6 @@
 'use strict'
 const Locker=(()=>{
- const storageKey='dayframe.lock.v1'
+ const storageKey='dayframe.owner.v2',oldKey='dayframe.lock.v1',device='dayframe.device.v2'
  const bytes=n=>crypto.getRandomValues(new Uint8Array(n))
  function pack(arr){
   let raw=''
@@ -13,111 +13,152 @@ const Locker=(()=>{
   const base=await crypto.subtle.importKey('raw',encoder.encode(phrase),'PBKDF2',false,['deriveKey'])
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
  }
- let key,salt,proof,initial,last,ready=false,locked=false,pending=Promise.resolve(),unsaved=false,version=0
+
+ const random=()=>Array.from(bytes(32),b=>b.toString(16).padStart(2,'0')).join('')
+ let key,proof,initial,last,id,ready=false,locked=false,pending=Promise.resolve(),unsaved=false,version=0
  const gate=document.getElementById('gate'),form=gate.querySelector('form'),msg=gate.querySelector('[role=alert]')
- const exists=!!localStorage.getItem(storageKey)
- const legacy=localStorage.getItem('dayframe')!==null
- form.elements.repeat.required=!exists
- form.elements.repeat.parentElement.hidden=exists
- form.elements.phrase.autocomplete=exists?'current-password':'new-password'
- gate.querySelector('h1').textContent=exists?'Unlock Dayframe':'Protect this browser'
- gate.querySelector('p').textContent=exists?'Enter your planner passphrase to open your saved sessions.':(legacy?'Your existing plan will be encrypted when you continue. ':'')+'Choose a unique passphrase of at least 12 characters. Keep it safe. Forgotten passphrases cannot recover local drafts.'
- form.querySelector('button').textContent=exists?'Unlock':'Create passphrase'
+ const [button,skip]=form.querySelectorAll('button'),phrase=form.elements.phrase
+ async function decrypt(record,k){
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(record.iv)},k,unpack(record.cipher))
+  return JSON.parse(new TextDecoder().decode(plain))
+ }
+ async function legacy(password){
+  const record=JSON.parse(localStorage.getItem(oldKey))
+  return decrypt(record,await derive(password,unpack(record.salt)))
+ }
+ async function exportOld(){
+  const password=prompt('Enter your previous passphrase to download the old unencrypted backup.')
+  if(!password)return
+  try{download(JSON.stringify((await legacy(password)).plan),'dayframe-old.json')}
+  catch{toast('Could not unlock old drafts. Check your passphrase.')}
+ }
  async function write(json){
   const iv=bytes(12),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoder.encode(json)))
-  const record=JSON.stringify({salt:pack(salt),iv:pack(iv),cipher:pack(cipher)})
+  const record=JSON.stringify({id,iv:pack(iv),cipher:pack(cipher)})
   if(localStorage.getItem(storageKey)!==last)throw Error('This plan changed in another tab. Download a backup before reloading.')
   localStorage.setItem(storageKey,record)
   last=record
  }
  function savePlan(plan){
   if(!ready||locked)return pending
-  const json=JSON.stringify({plan,proof}),seq=++version
+  const json=JSON.stringify({plan}),seq=++version
   unsaved=true
   pending=pending.then(()=>write(json)).then(()=>{if(seq===version)unsaved=false}).catch(err=>{
    document.getElementById('saveWarning').textContent=err.message.includes('another tab')?err.message:'Save failed. Back up your plan before closing.'
   })
   return pending
  }
- let deadline
- const reset=()=>{deadline=Date.now()+5*60000}
  async function lock(){
-  if(!ready||locked)return
+  if(locked)return
   locked=true
   document.documentElement.classList.remove('openPlan')
   document.querySelector('dialog')?.close()
   form.hidden=true
   await pending
-  if(unsaved){
-   // Keep unsaved edits in memory, behind the same passphrase, until backed up.
-   form.hidden=false
-   form.elements.repeat.required=false
-   form.elements.repeat.parentElement.hidden=true
-   gate.querySelector('h1').textContent='Unlock unsaved work'
-   gate.querySelector('p').textContent='Saving failed. Unlock and download a backup before closing this tab.'
-   const button=form.querySelector('button')
-   button.textContent='Unlock';button.disabled=false
-   form.onsubmit=async ev=>{
-    ev.preventDefault();button.disabled=true
-    try{
-     const candidate=await derive(form.elements.phrase.value,salt)
-     const record=JSON.parse(last)
-     await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(record.iv)},candidate,unpack(record.cipher))
-     locked=false;form.reset();reset();document.documentElement.classList.add('openPlan')
-    }catch{msg.textContent='Incorrect passphrase.'}
-    button.disabled=false
-   }
-   return
-  }
   key=proof=initial=null
   location.replace(location.pathname)
  }
- async function load(name){
-  return new Promise((resolve,reject)=>{
-   const script=document.createElement('script');script.src=name+'.js'
-   script.onload=resolve;script.onerror=reject;document.body.append(script)
-  })
+ function signOut(){
+  localStorage.removeItem(device)
+  localStorage.setItem('dayframe.lockNow',String(Date.now()))
+  return lock()
  }
- form.onsubmit=async ev=>{
-  ev.preventDefault()
-  const phrase=form.elements.phrase.value
-  if(!exists&&phrase!==form.elements.repeat.value){msg.textContent='Passphrases do not match.';return}
-  const button=form.querySelector('button');button.disabled=true;msg.textContent=''
-  try{
-   last=localStorage.getItem(storageKey)
-   if(exists!==!!last){location.reload();return}
-   const record=last?JSON.parse(last):null
-   salt=record?unpack(record.salt):bytes(16)
-   key=await derive(phrase,salt)
-   if(record){
-    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(record.iv)},key,unpack(record.cipher))
-    const decoded=JSON.parse(new TextDecoder().decode(plain))
-    initial=decoded.plan;proof=decoded.proof
-   }else{
-    initial=JSON.parse(localStorage.getItem('dayframe')||'null')
-    proof=Array.from(bytes(32),b=>b.toString(16).padStart(2,'0')).join('')
-    await write(JSON.stringify({plan:initial,proof}))
-    localStorage.removeItem('dayframe')
-   }
-   form.reset()
-  }catch(e){
-   msg.textContent=e.name==='OperationError'?'Incorrect passphrase or damaged data.':'Unable to open secure storage. Your previous data was kept.'
-   button.disabled=false;return
+ const request=action=>fetch('/api/google?action='+action,{
+  method:'POST',cache:'no-store',
+  headers:{'Content-Type':'application/json','X-Dayframe':'1','X-Planner-Key':proof},
+  body:JSON.stringify({id})
+ })
+ function show(text,label,action,migrate=false){
+  gate.querySelector('p').textContent=text
+  phrase.parentElement.hidden=skip.hidden=!migrate
+  phrase.required=migrate
+  button.textContent=label
+  button.hidden=button.disabled=skip.disabled=false
+  form.onsubmit=async ev=>{
+   ev.preventDefault()
+   button.disabled=skip.disabled=true
+   msg.textContent=''
+   try{await action()}catch(e){failure(e)}
   }
-  try{
-   ready=true;reset()
-   for(const name of ['seed','app','progress','sync'])await load(name)
-   initial=null
-   document.documentElement.classList.add('openPlan')
-   sc.scrollTop=db.h*6-5
-   for(const event of ['pointerdown','pointermove','keydown','scroll','touchstart'])window.addEventListener(event,()=>{if(Date.now()>=deadline)lock();else reset()},{capture:true,passive:true})
-   setInterval(()=>{if(Date.now()>=deadline)lock()},5000)
-   window.addEventListener('beforeunload',ev=>{if(unsaved){ev.preventDefault();ev.returnValue=''}})
-   window.addEventListener('pagehide',()=>document.documentElement.classList.remove('openPlan'))
-   window.addEventListener('pageshow',ev=>{if(ev.persisted)location.reload()})
-   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()>=deadline)lock()})
-   window.addEventListener('storage',e=>{if(e.key==='dayframe.lockNow')lock()})
-  }catch{msg.textContent='Could not load Dayframe. Refresh to retry.'}
  }
- return {take:()=>initial,save:savePlan,proof:()=>locked?'':proof,flush:async()=>{await pending;if(unsaved)throw Error('Save failed')},lock:()=>{localStorage.setItem('dayframe.lockNow',String(Date.now()));return lock()}}
+ function failure(e){
+  if(ready){
+   show('Could not finish loading Dayframe.','Reload',()=>location.reload())
+  }else if(e.name==='OperationError'&&!last&&localStorage.getItem(oldKey)){
+   msg.textContent='Could not unlock old drafts. Check your previous passphrase.'
+   button.disabled=skip.disabled=false
+  }else{
+   show('Could not open your plan. Check your connection and try again. Saved data was kept.','Retry',()=>location.reload())
+  }
+ }
+ function login(){
+  show('Sign in with your Google account on this personal device. Dayframe will stay signed in until you sign out or your session expires.','Continue with Google',async()=>{
+   proof=localStorage.getItem(device)||random()
+   localStorage.setItem(device,proof)
+   const r=await request('connect')
+   if(!r.ok)throw Error()
+   const {url}=await r.json()
+   if(new URL(url).origin!=='https://accounts.google.com')throw Error()
+   location.assign(url)
+  })
+  if(location.hash.startsWith('#calendar-'))msg.textContent='Sign-in incomplete. Please try again.'
+ }
+ async function openPlan(old){
+  const r=await request('device')
+  if(r.status===401)return login()
+  if(!r.ok)throw Error()
+  const data=await r.json()
+  key=await crypto.subtle.importKey('raw',unpack(data.key),'AES-GCM',false,['encrypt','decrypt'])
+  if(last){
+   initial=(await decrypt(JSON.parse(last),key)).plan
+  }else{
+   initial=old?old.plan:JSON.parse(localStorage.getItem('dayframe')||'null')
+   await write(JSON.stringify({plan:initial}))
+   if(old)localStorage.removeItem(oldKey)
+   else localStorage.removeItem('dayframe')
+  }
+  if(localStorage.getItem(device)!==proof)return lock()
+  window.addEventListener('storage',e=>{
+   if(e.key==='dayframe.lockNow'||!e.key||e.key===device&&e.newValue!==proof)lock()
+  })
+  ready=true
+  for(const name of ['seed','app','progress','sync']){
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src=name+'.js'
+    script.onload=resolve;script.onerror=reject;document.body.append(script)
+   })
+  }
+  if(locked)return
+  initial=null
+  document.documentElement.classList.add('openPlan')
+  sc.scrollTop=db.h*6-5
+  window.addEventListener('beforeunload',ev=>{if(unsaved){ev.preventDefault();ev.returnValue=''}})
+  window.addEventListener('pagehide',()=>document.documentElement.classList.remove('openPlan'))
+  window.addEventListener('pageshow',ev=>{if(ev.persisted)location.reload()})
+ }
+ async function start(){
+  last=localStorage.getItem(storageKey)
+  id=last?JSON.parse(last).id:random()
+  proof=localStorage.getItem(device)
+  if(!last&&localStorage.getItem(oldKey)&&!sessionStorage.getItem('dayframe.skip')){
+   show('Enter your old passphrase once to keep your saved plan on this device. Future visits will use your Google session.','Unlock and remember',async()=>{
+    const old=await legacy(phrase.value)
+    phrase.value=''
+    proof=proof||old.proof
+    localStorage.setItem(device,proof)
+    await openPlan(old)
+   },true)
+   skip.onclick=()=>{
+    sessionStorage.setItem('dayframe.skip','1')
+    phrase.value=''
+    if(proof)openPlan().catch(failure)
+    else login()
+   }
+   return
+  }
+  if(!proof)return login()
+  await openPlan()
+ }
+ start().catch(failure)
+ return {take:()=>initial,save:savePlan,proof:()=>locked?'':proof,flush:async()=>{await pending;if(unsaved)throw Error('Save failed')},lock:signOut,exportOld}
 })()

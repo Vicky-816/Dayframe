@@ -74,5 +74,5 @@ checkGoogle().then(()=>{
 
 async function signOutDevice(){
  try{await Locker.flush();let r=await googleRequest('logout');if(!r.ok)throw Error();await Locker.lock()}
- catch{document.getElementById('error').textContent='Sign-out failed. Check your connection and retry.'}
+ catch{toast('Sign-out failed. Check your connection and retry.')}
 }

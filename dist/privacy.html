@@ -10,7 +10,7 @@ a{color:#225944}h1,h2{line-height:1.2}h2{margin-top:2rem;font-size:1.25rem}
 <main>
 <a href="/">Dayframe</a>
 <h1>Privacy policy</h1>
-<p>Dayframe is a personal planner. Only the configured owner can connect a Google Calendar. Your planner is encrypted locally once you create a passphrase. Each new page requires an unlock. Lock the planner before sharing your device. An unlocked tab or an accessible Google account can still expose data.</p>
+<p>Dayframe is a personal planner. Only the configured owner can connect a Google Calendar. Your plan is encrypted locally. Dayframe retrieves the decryption key from its server using your Google-linked session and a random browser identifier. Opening Dayframe requires internet access. Anyone using your signed-in browser can open your plan. Sign out before sharing a device. An unlocked tab or an accessible Google account can still expose data.</p>
 <h2>Google account and calendar data</h2>
 <p>Dayframe checks your Google account identifier to restrict access. The owner setup check uses a verified email to confirm the account. Google grants permission to see, create, change and delete events on calendars you own. Dayframe uses the primary calendar and requests events for the dates in view.</p>
 <p>Dayframe imports eligible events into your browser, including titles, notes, dates, times, identifiers and version tags. Draft edits stay local until you publish. Live mode sends changes and deletions automatically.</p>
@@ -18,7 +18,7 @@ a{color:#225944}h1,h2{line-height:1.2}h2{margin-top:2rem;font-size:1.25rem}
 <p>Google handles authorization and Calendar operations. Vercel hosts the app and processes requests. A private Vercel store holds the encrypted authorization grant, including tokens and the account identifier. An encrypted browser cookie identifies the session. Dayframe uses Google data only to provide the planner and sync features. It does not sell that data or use it for advertising.</p>
 <h2>Disconnecting and removing data</h2>
 <p>Use Google Calendar sync and choose Disconnect to revoke access and remove the stored grant. You can also revoke access in <a href="https://myaccount.google.com/connections">Google Account settings</a>. Revocation there may leave encrypted data until the next renewal attempt. The owner identifier remains in the project configuration until the operator removes it.</p>
-<p>Lock now hides your plan. Sign out clears this browser’s session. Disconnect revokes the Google grant across devices. Encrypted drafts and imported events remain on this device to avoid losing your work. Forgotten passphrases cannot be reset to recover local data. Exported backups are unencrypted. Clearing site data in each browser removes those local copies, including unsynced work. Remove any exported files separately. These steps do not delete events in Google Calendar.</p>
+<p>Sign out clears this browser’s session. Disconnect revokes the Google grant across devices. Encrypted drafts and imported events remain on this device to avoid losing your work. Older drafts require the original passphrase for migration. Exported backups are unencrypted. Clearing site data in each browser removes those local copies, including unsynced work. Remove any exported files separately. These steps do not delete events in Google Calendar.</p>
 <p>For privacy questions, use the support address on the Dayframe Google consent screen.</p>
 </main>
 </html>

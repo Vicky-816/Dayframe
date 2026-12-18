@@ -68,12 +68,15 @@ const read=session=>request('action=events','POST',session,{method:'GET',s:'?sin
  assert.equal((await read('__Host-dayframe=forged')).code,401)
  assert.equal(reads+events+etag,0)
  console.log('Denied different, missing, malformed and spoofed identities before storage or Calendar')
+ const device=(cookie,proof,id='c'.repeat(64))=>request('action=device','POST',cookie,{id},origin,proof)
+ assert.equal((await device('')).code,401)
  const success=await login(owner)
  assert.equal(success.url,'/#calendar-connected')
  const session=success['Set-Cookie'][1].split(';')[0]
  assert(!session.includes('private-refresh'))
  assert.equal((await request('action=status','GET',session)).data.connected,true)
  for(const proof of ['', 'b'.repeat(64)]){
+  assert.equal((await device(session,proof)).code,401)
   assert.equal((await request('action=status','GET',session,{},origin,proof)).data.connected,false)
   assert.equal((await request('action=events','POST',session,{method:'GET',s:'?singleEvents=true'},origin,proof)).code,401)
  }
@@ -84,6 +87,12 @@ const read=session=>request('action=events','POST',session,{method:'GET',s:'?sin
  assert.equal(events,0)
  refreshes=0
  identity=owner
+ const local=await device(session)
+ assert.equal(local.code,200)
+ assert.equal(Buffer.from(local.data.key,'base64').length,32)
+ assert.equal(local['Cache-Control'],'private, no-store')
+ assert.notEqual((await device(session,undefined,'e'.repeat(64))).data.key,local.data.key)
+ assert.equal(events,0)
  assert.equal((await read(session)).code,200)
  assert.equal((await read(session)).code,200)
  assert.equal(refreshes,1)
@@ -96,8 +105,12 @@ const read=session=>request('action=events','POST',session,{method:'GET',s:'?sin
  refreshes=0
  const next=(await login(owner))['Set-Cookie'][1].split(';')[0]
  assert.equal((await read(session)).code,401)
+ assert.equal((await device(session)).code,401)
+ assert.equal((await device(next)).data.key,local.data.key)
+ const fresh=(await login(owner))['Set-Cookie'][1].split(';')[0]
+ refreshes=0
  deny=true
- assert.equal((await read(next)).code,401)
+ assert.equal((await device(fresh)).code,401)
  assert.equal(body,null)
  console.log('Owner, expiry, renewal, identity recheck, disconnect and revoked grant checks passed')
 })()
