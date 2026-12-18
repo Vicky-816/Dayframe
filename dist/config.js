@@ -1,0 +1,1 @@
+window.DAYFRAME_GOOGLE_CLIENT_ID = "";

@@ -1,2 +1,2 @@
-self.addEventListener('install',e=>e.waitUntil(caches.open('df1').then(c=>c.addAll(['./','style.css','seed.js','app.js','progress.js','sync.js','manifest.json','icon.svg']))))
+self.addEventListener('install',e=>e.waitUntil(caches.open('df1').then(c=>c.addAll(['./','style.css','seed.js','config.js','app.js','progress.js','sync.js','manifest.json','icon.svg']))))
 self.addEventListener('fetch',e=>{if(new URL(e.request.url).origin==location.origin&&e.request.method=='GET')e.respondWith(fetch(e.request).then(r=>{if(r.ok&&r.type=='basic'&&!r.redirected){const copy=r.clone();caches.open('df1').then(c=>c.put(e.request,copy)).catch(()=>{})}return r}).catch(()=>caches.match(e.request)))})
