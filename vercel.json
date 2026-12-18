@@ -1,1 +1,1 @@
-{"outputDirectory":"dist","buildCommand":"node test/google.cjs && node build.mjs"}
+{"outputDirectory":"dist","buildCommand":"npm test && node build.mjs"}

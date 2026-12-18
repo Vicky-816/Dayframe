@@ -120,7 +120,7 @@ module.exports=async function handler(req,res){
   const args=new URLSearchParams(s)
   suffix='?'+new URLSearchParams([...args].filter(([k])=>['singleEvents','timeMin','timeMax','maxResults','pageToken'].includes(k)))
  }
- const payload=data?{summary:data.summary,start:data.start,end:data.end,description:data.description}:undefined
+ const payload=data?{...(method==='POST'&&/^df[0-9a-f]{32}$/.test(data.id)?{id:data.id}:{}),summary:data.summary,start:data.start,end:data.end,description:data.description}:undefined
  const send=()=>fetch(path+suffix,{method,headers:{Authorization:'Bearer '+current.access,'Content-Type':'application/json',...(tag?{'If-Match':tag}:{})},body:method==='POST'||method==='PATCH'?JSON.stringify(payload):undefined})
  let response=await send()
  if(response.status===401){

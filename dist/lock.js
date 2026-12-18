@@ -35,16 +35,32 @@ const Locker=(()=>{
  async function write(json){
   const iv=bytes(12),cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoder.encode(json)))
   const record=JSON.stringify({id,iv:pack(iv),cipher:pack(cipher)})
-  if(localStorage.getItem(storageKey)!==last)throw Error('This plan changed in another tab. Download a backup before reloading.')
-  localStorage.setItem(storageKey,record)
-  last=record
+  const commit=()=>{
+   if(localStorage.getItem(storageKey)!==last)throw Error('This plan changed in another tab. Download a backup before reloading.')
+   localStorage.setItem(storageKey,record)
+   last=record
+  }
+  if(navigator.locks)await navigator.locks.request(storageKey,commit)
+  else commit()
+ }
+ function stale(){
+  const warning=document.getElementById('saveWarning')
+  warning.textContent=unsaved?'Another tab saved changes. Back up your edits before reloading.':'Plan updated in another tab. Reload before editing.'
+  const reload=document.createElement('button')
+  reload.textContent='Reload'
+  reload.onclick=()=>location.reload()
+  const backup=document.createElement('button')
+  backup.textContent='Download backup'
+  backup.onclick=()=>download(JSON.stringify(db),'dayframe.json')
+  warning.append(backup,reload)
  }
  function savePlan(plan){
   if(!ready||locked)return pending
   const json=JSON.stringify({plan}),seq=++version
   unsaved=true
-  pending=pending.then(()=>write(json)).then(()=>{if(seq===version)unsaved=false}).catch(err=>{
-   document.getElementById('saveWarning').textContent=err.message.includes('another tab')?err.message:'Save failed. Back up your plan before closing.'
+  pending=pending.then(()=>write(json)).then(()=>{if(seq===version){unsaved=false;document.getElementById('saveWarning').replaceChildren()}}).catch(err=>{
+   if(err.message.includes('another tab'))return stale()
+   document.getElementById('saveWarning').textContent='Save failed. Back up your plan before closing.'
   })
   return pending
  }
@@ -119,10 +135,11 @@ const Locker=(()=>{
   }
   if(localStorage.getItem(device)!==proof)return lock()
   window.addEventListener('storage',e=>{
+   if(e.key===storageKey&&localStorage.getItem(storageKey)!==last)stale()
    if(e.key==='dayframe.lockNow'||!e.key||e.key===device&&e.newValue!==proof)lock()
   })
   ready=true
-  for(const name of ['seed','app','progress','sync']){
+  for(const name of ['seed','app','planner','progress','sync']){
    await new Promise((resolve,reject)=>{
     const script=document.createElement('script');script.src=name+'.js'
     script.onload=resolve;script.onerror=reject;document.body.append(script)
@@ -131,7 +148,7 @@ const Locker=(()=>{
   if(locked)return
   initial=null
   document.documentElement.classList.add('openPlan')
-  sc.scrollTop=db.h*6-5
+  jumpNow()
   window.addEventListener('beforeunload',ev=>{if(unsaved){ev.preventDefault();ev.returnValue=''}})
   window.addEventListener('pagehide',()=>document.documentElement.classList.remove('openPlan'))
   window.addEventListener('pageshow',ev=>{if(ev.persisted)location.reload()})
@@ -160,5 +177,5 @@ const Locker=(()=>{
   await openPlan()
  }
  start().catch(failure)
- return {take:()=>initial,save:savePlan,proof:()=>locked?'':proof,flush:async()=>{await pending;if(unsaved)throw Error('Save failed')},lock:signOut,exportOld}
+ return {take:()=>initial,save:savePlan,proof:()=>locked?'':proof,flush:async(allowStale=false)=>{await pending;if(!allowStale&&localStorage.getItem(storageKey)!==last)throw Error('Updated in another tab. Reload before publishing.');if(unsaved)throw Error('Save failed')},lock:signOut,exportOld}
 })()

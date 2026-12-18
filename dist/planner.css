@@ -1,0 +1,9 @@
+#query{width:100%;font-size:16px;margin:18px 0 0;padding:12px}
+#results{margin:12px -6px 0}
+#results .label{margin:17px 8px 6px}
+#results button{width:100%;text-align:left;min-height:45px;gap:10px;padding:9px 8px}
+#results button svg{color:var(--c);background:var(--p);padding:5px;width:28px;height:28px;border-radius:8px}
+#results button small{font-variant-numeric:tabular-nums}
+#results button:hover{background:var(--side)}
+#saveWarning:not(:empty){top:auto;bottom:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#saveWarning button{color:var(--ink)}

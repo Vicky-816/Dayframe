@@ -1,1 +1,1 @@
-{"name":"dayframe","private":true,"dependencies":{"@vercel/blob":"2.9.0"},"overrides":{"zod":"4.6.7"},"scripts":{"test":"node test/google.cjs"}}
+{"name":"dayframe","private":true,"dependencies":{"@vercel/blob":"2.9.0"},"overrides":{"zod":"4.6.7"},"scripts":{"test":"node test/google.cjs && node test/placement.cjs && node test/sync.cjs && node test/planner.cjs"}}

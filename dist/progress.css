@@ -1,0 +1,47 @@
+.insights{font-variant-numeric:tabular-nums}
+.insights .periods{margin-top:14px;gap:3px;flex-wrap:nowrap}
+.insights .periods button{min-height:38px;padding:6px 9px}
+.insights .periods select{max-width:100%;padding:8px 4px;margin-left:5px}
+.insights .range-nav{margin-top:9px}
+.insights .range-nav button{width:40px;height:40px}
+.insights .summary{margin:6px 0 0;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.insights .summary b{line-height:1.55;font-size:15px}
+.insights .breakdown{text-align:center;margin:8px 0 16px;font-size:13px}
+.insights .open-day{width:100%;margin-bottom:12px}
+.insights .heat{margin-top:4px;grid-template-columns:repeat(7,minmax(0,1fr))}
+.insights .heat button{min-height:36px}
+.insights .heat button:hover{box-shadow:inset 0 0 0 2px var(--accent)}
+.insights .heat .level3{background:#23765e}
+.heat-key{display:flex;align-items:center;gap:4px;margin:12px 0 22px}
+.heat-key small{margin-right:auto}
+.heat-key span{padding:3px 6px;font-size:12px;border-radius:5px}
+.activity-line{margin:14px 0}
+.activity-line .row{flex-wrap:nowrap}
+.activity-line span{white-space:nowrap}
+.activity-line .track{margin:6px 0 3px}
+.insights details{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+.insights summary{cursor:pointer;font-weight:500}
+.focus-note{overflow-wrap:anywhere;font-weight:600}
+#timer:not(:empty){display:flex;align-items:center;gap:6px;padding:8px;max-width:calc(100vw - 16px);bottom:calc(12px + env(safe-area-inset-bottom));font-size:14px}
+#timer .focus-label{display:flex;gap:12px;align-items:center;padding:0 6px;min-width:0}
+.focus-label span{max-width:24ch}
+.focus-label strong{font-variant-numeric:tabular-nums}
+#timer button{margin:0;padding:7px 10px;min-height:40px}
+#timer button[hidden]{display:none}
+#timer button:focus-visible{outline:2px solid var(--bg);outline-offset:1px}
+body:has(#timer:not(:empty)) #scroll{padding-bottom:110px}
+@media(max-width:590px){
+ #timer:not(:empty){flex-wrap:wrap;width:min(350px,calc(100vw - 16px));padding:10px}
+ #timer .focus-label{width:100%;justify-content:space-between}
+ #timer button{flex:1;min-height:42px}
+ #timer .focus-label span{max-width:none}
+ body:has(#timer:not(:empty)) #toast{bottom:calc(124px + env(safe-area-inset-bottom))}
+}
+@media(max-width:410px){
+ .insights .summary{grid-template-columns:repeat(2,1fr)}
+ .insights .periods{flex-wrap:wrap}
+ .insights .periods button{flex:1}
+ .insights .periods select{flex-basis:100%;margin:4px 0}
+ .insights .heat{gap:4px}
+ .heat-key span{padding:3px 4px}
+}
