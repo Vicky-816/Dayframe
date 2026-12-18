@@ -36,12 +36,27 @@ module.exports=async function handler(req,res){
  try{
  if(req.method==='GET'){
   if(action==='status')return json(200,{configured:true,connected:!!current?.refresh})
+  // One-time owner identification while the client is still in Testing.
+  // Only a browser with an existing Calendar session may start this flow.
+  if(action==='identify'&&current?.refresh&&!process.env.GOOGLE_ALLOWED_SUB){
+   const nonce=random(),verifier=random()
+   res.setHeader('Set-Cookie',cookie(challenge,seal({identify:true,nonce,verifier,until:Date.now()+600000},key),600))
+   const params=new URLSearchParams({client_id,redirect_uri,scope:'openid email',state:nonce,response_type:'code',prompt:'select_account',code_challenge_method:'S256',code_challenge:crypto.createHash('sha256').update(verifier).digest('base64url')})
+   return res.redirect(303,'https://accounts.google.com/o/oauth2/v2/auth?'+params)
+  }
   const state=unseal(cookies[challenge],key)
   if(!state?.nonce||state.nonce!==q.get('state')||state.until<Date.now())return back('expired')
   const clear=cookie(challenge,'',0)
   res.setHeader('Set-Cookie',clear)
   if(!q.get('code'))return back('cancelled')
   const data=await exchange({code:q.get('code'),redirect_uri,grant_type:'authorization_code',code_verifier:state.verifier})
+  if(state.identify){
+   if(!current?.refresh||process.env.GOOGLE_ALLOWED_SUB||!data.access_token)return back('failed')
+   const profile=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+data.access_token}})
+   const user=await profile.json()
+   if(!profile.ok||user.email_verified!==true||!user.sub)return back('failed')
+   return json(200,{verifiedEmail:user.email,subject:user.sub})
+  }
   if(!data.refresh_token||!data.access_token||!data.scope?.split(' ').includes(scope))return back('failed')
   res.setHeader('Set-Cookie',[clear,setSession({refresh:data.refresh_token,access:data.access_token,until:Date.now()+data.expires_in*1000})])
   return back('connected')
