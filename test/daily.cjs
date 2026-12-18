@@ -31,3 +31,16 @@ const call=(action,body,generation='a')=>require('../widgets')(action,body,store
  assert.equal((await call('feed',{token})).status,401)
  console.log('Review splits and widget feed passed')
 })()
+const world={db,uid:()=> 'new-id'}
+const {gapFor,place}=vm.runInNewContext("const days=d=>db.events.filter(x=>x.d===d);"+app.slice(app.indexOf('function fresh('),app.indexOf('function editor('))+daily+'\n;({gapFor,place})',world)
+for(const [gap,len] of [[5,5],[40,40],[41,15],[180,15]]){
+ const g=gapFor([{s:810,t:900},{s:900+gap,t:1200}],902)
+ assert.equal(g.s,900);assert.equal(g.t,900+len)
+}
+for(const [end,s,t,left] of [[960,900,930,[[930,960]]],[930,915,975,[[900,915]]],[960,915,945,[[900,915],[945,960]]],[960,900,960,[]]]){
+ db.events=[{id:'old',s:900,t:end,d:'today',k:0,n:'Old'}]
+ place({id:'new',s,t,d:'today',k:0,n:'New'},'Cut')
+ assert.deepEqual(db.events.filter(e=>e.n==='Old'&&e.d).map(e=>[e.s,e.t]),left)
+ assert.equal(db.events.find(e=>e.id==='new').t,t)
+}
+console.log('Break cutoff and Cut examples passed')

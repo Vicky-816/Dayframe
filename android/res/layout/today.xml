@@ -1,7 +1,14 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/card" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="8dp">
- <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-  <TextView android:id="@+id/day" android:textColor="#fcfcff" android:singleLine="true" android:ellipsize="end" android:paddingStart="6dp" android:textSize="18sp" android:textStyle="bold" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Today"/>
-  <ImageView android:id="@+id/edit" android:src="@drawable/edit" android:contentDescription="Edit in Dayframe" android:padding="10dp" android:layout_width="44dp" android:layout_height="44dp"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/card" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="10dp">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingBottom="10dp" android:paddingHorizontal="3dp">
+  <LinearLayout android:layout_width="44dp" android:layout_height="46dp" android:background="@drawable/badge" android:orientation="vertical" android:gravity="center">
+   <TextView android:id="@+id/weekday" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#c8c9fd" android:textSize="10sp" android:letterSpacing=".08" android:textStyle="bold"/>
+   <TextView android:id="@+id/dateNumber" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#f3f2ff" android:textSize="19sp" android:textStyle="bold" android:includeFontPadding="false"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="11dp" android:layout_height="wrap_content" android:orientation="vertical">
+   <TextView android:id="@+id/day" android:textColor="#fcfcff" android:singleLine="true" android:ellipsize="end" android:textSize="19sp" android:textStyle="bold" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Today"/>
+   <TextView android:id="@+id/summary" android:textColor="#bbc0cf" android:singleLine="true" android:ellipsize="end" android:textSize="12sp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+  </LinearLayout>
+  <ImageView android:id="@+id/edit" android:src="@drawable/edit" android:background="@drawable/disc" android:contentDescription="Edit in Dayframe" android:padding="11dp" android:layout_width="42dp" android:layout_height="42dp"/>
  </LinearLayout>
  <ListView android:id="@+id/agenda" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="@null" android:dividerHeight="0dp" android:scrollbars="vertical" android:listSelector="@android:color/transparent"/>
 </LinearLayout>

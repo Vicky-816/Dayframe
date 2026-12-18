@@ -28,7 +28,9 @@ public class Today extends AppWidgetProvider {
   long next=midnight.getTimeInMillis();
   String current="Free time";
   RemoteViews agenda=new RemoteViews(pkg(c),R.layout.today);
-  agenda.setTextViewText(R.id.day,"Today · "+format(now,"EEE d MMM"));
+  agenda.setTextViewText(R.id.day,"Today");
+  agenda.setTextViewText(R.id.dateNumber,format(now,"d"));
+  agenda.setTextViewText(R.id.weekday,format(now,"EEE").toUpperCase(Locale.getDefault()));
   Intent web=new Intent(Intent.ACTION_VIEW,Uri.parse(HOME));
   agenda.setOnClickPendingIntent(R.id.edit,PendingIntent.getActivity(c,1,web,PendingIntent.FLAG_IMMUTABLE));
   ArrayList<Timeline.Slot> slots=new ArrayList<>();
@@ -50,6 +52,9 @@ public class Today extends AppWidgetProvider {
   int[] todayIds=widgets.getAppWidgetIds(new ComponentName(c,Today.class));
   if(todayIds.length>0){
    int minute=Timeline.minute(now);
+   int finished=0,total=0;
+   for(Timeline.Slot slot:slots)if(slot.color!=16){total++;if(slot.done)finished++;}
+   agenda.setTextViewText(R.id.summary,total==0?"Open schedule":finished+" of "+total+" finished");
    if(p.contains("token")){
     next=Math.min(next,now+300000L-now%300000L);
    }else agenda.setTextViewText(R.id.day,"Pair in Dayframe Widgets");
@@ -74,8 +79,10 @@ public class Today extends AppWidgetProvider {
   p.edit().putLong("end",end).putLong("left",left).putBoolean("rest",rest).apply();
   RemoteViews pom=new RemoteViews(pkg(c),R.layout.pomodoro);
   pom.setTextViewText(R.id.current,current);
-  pom.setTextViewText(R.id.mode,rest?"Break · 5 min   ⇄":"Focus · 25 min   ⇄");
-  pom.setTextViewText(R.id.toggle,end==0?"Start":"Pause");
+  pom.setTextViewText(R.id.mode,rest?"BREAK    /    5 MIN   ⇄":"FOCUS    /    25 MIN   ⇄");
+  pom.setTextViewText(R.id.toggle,end!=0?"Pause":left<(rest?300000:1500000)?"Resume":"Start");
+  pom.setTextColor(R.id.mode,rest?0xffabe8cd:0xffc9c7ff);
+  pom.setImageViewResource(R.id.actionFill,rest?R.drawable.rest_button:R.drawable.focus_button);
   pom.setChronometerCountDown(R.id.clock,true);
   pom.setChronometer(R.id.clock,SystemClock.elapsedRealtime()+left,null,end>0);
   if(end==0)pom.setTextViewText(R.id.clock,String.format(Locale.US,"%02d:%02d",left/60000,left/1000%60));

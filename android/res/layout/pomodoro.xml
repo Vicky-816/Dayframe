@@ -1,9 +1,14 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:padding="12dp" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/card" android:gravity="center_vertical">
- <TextView android:id="@+id/current" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" android:textStyle="bold" android:textColor="#fcfcff" android:singleLine="true" android:ellipsize="end"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:paddingHorizontal="15dp" android:paddingVertical="9dp" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/card" android:gravity="center_vertical">
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-  <Chronometer android:id="@+id/clock" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textColor="#dedfff" android:textSize="26sp"/>
-  <TextView android:id="@+id/toggle" android:layout_width="wrap_content" android:layout_height="46dp" android:padding="9dp" android:gravity="center" android:textColor="#fafaff" android:text="Start"/>
-  <TextView android:id="@+id/reset" android:layout_width="wrap_content" android:layout_height="46dp" android:padding="7dp" android:gravity="center" android:textColor="#ccccde" android:text="Reset"/>
+  <TextView android:id="@+id/mode" android:layout_width="0dp" android:layout_weight="1" android:layout_height="36dp" android:gravity="center_vertical" android:singleLine="true" android:textColor="#c9c7ff" android:textStyle="bold" android:letterSpacing=".06" android:textSize="11sp" android:text="FOCUS   /   25 MIN"/>
+  <TextView android:id="@+id/reset" android:layout_width="48dp" android:layout_height="36dp" android:gravity="center" android:textColor="#bcc2d0" android:textSize="13sp" android:text="Reset"/>
  </LinearLayout>
- <TextView android:id="@+id/mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#bcbdfa" android:textSize="13sp" android:text="Focus · 25 min"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+  <Chronometer android:id="@+id/clock" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:singleLine="true" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:letterSpacing="-.04" android:textColor="#f6f5ff" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="19sp" android:autoSizeMaxTextSize="38sp" android:textSize="36sp" android:includeFontPadding="false"/>
+  <FrameLayout android:layout_width="wrap_content" android:layout_height="40dp">
+   <ImageView android:id="@+id/actionFill" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/focus_button" android:scaleType="fitXY"/>
+   <TextView android:id="@+id/toggle" android:layout_width="wrap_content" android:minWidth="74dp" android:layout_height="40dp" android:paddingHorizontal="12dp" android:gravity="center" android:textStyle="bold" android:textColor="#202331" android:text="Start"/>
+  </FrameLayout>
+ </LinearLayout>
+ <TextView android:id="@+id/current" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:textSize="14sp" android:textColor="#c9ceda" android:singleLine="true" android:ellipsize="end"/>
 </LinearLayout>

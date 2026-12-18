@@ -8,9 +8,9 @@ import java.util.*;
 
 final class Timeline {
  static final int DP=TypedValue.COMPLEX_UNIT_DIP;
- static final int[] FILL={R.drawable.tone0,R.drawable.tone1,R.drawable.tone2,R.drawable.tone3,R.drawable.tone4,R.drawable.tone5,R.drawable.tone6,R.drawable.tone7};
- static final int[] STRIPE={0xff538cef,0xff9668e6,0xffeea036,0xff38b480,0xff8192aa,0xffdc6a9a,0xffe76b57,0xff34a6ba};
- static final int[] TEXT={0xffe1ecff,0xffede6ff,0xffffeaca,0xffd7f4e5,0xffe7ebef,0xfffce2ee,0xffffe3de,0xffd7f1f5};
+ static final int[] FILL={R.drawable.tone0,R.drawable.tone1,R.drawable.tone2,R.drawable.tone3,R.drawable.tone4,R.drawable.tone5,R.drawable.tone6,R.drawable.tone7,R.drawable.tone8,R.drawable.tone9,R.drawable.tone10,R.drawable.tone11,R.drawable.tone12,R.drawable.tone13,R.drawable.tone14,R.drawable.tone15,R.drawable.tone16};
+ static final int[] STRIPE={0xff538cef,0xff9668e6,0xffeea036,0xff38b480,0xff8192aa,0xffdc6a9a,0xffe76b57,0xff34a6ba,0xff38a8df,0xff8abc45,0xffd7ad21,0xfff47b40,0xffe85571,0xffc46be0,0xff747cf2,0xffb08564,0xff798493};
+ static final int[] TEXT={0xffe1ecff,0xffede6ff,0xffffeaca,0xffd7f4e5,0xffe7ebef,0xfffce2ee,0xffffe3de,0xffd7f1f5,0xffdff3ff,0xffe8f6ce,0xfffff4bf,0xffffe0cc,0xffffdcdf,0xfff6dfff,0xffe1e3ff,0xffefe3d9,0xffbec7d6};
  static final String[] DEFAULTS={"DSA","Web Dev","College","Gym","Daily routine","Nam-Jap","YouTube","Project"};
  static final class Slot {
   int start,end,color,lane;
@@ -18,7 +18,7 @@ final class Timeline {
   boolean done;
   Slot(int s,int e,String name,int index,boolean complete){
    start=s;end=e;title=name;done=complete;
-   if(index<0||index>=8)index=Arrays.asList(DEFAULTS).indexOf(name);
+   if(index<0||index>=FILL.length)index=Arrays.asList(DEFAULTS).indexOf(name);
    color=index>=0?index:Math.floorMod(name.hashCode(),8);
   }
  }
@@ -41,12 +41,15 @@ final class Timeline {
   v.setViewLayoutHeight(R.id.session,height-2,DP);
   v.setImageViewResource(R.id.fill,FILL[s.color]);
   v.setInt(R.id.stripe,"setBackgroundColor",STRIPE[s.color]);
+  int minutes=s.end-s.start;
+  String duration=(minutes>=60?minutes/60+"h ":"")+(minutes%60!=0?minutes%60+"m":"");
   String range=time(s.start)+" – "+time(s.end);
+  if(s.color==16)v.setViewVisibility(R.id.stripe,View.GONE);
   v.setContentDescription(R.id.session,s.title+", "+range+(s.done?", finished":""));
-  v.setTextViewText(R.id.title,(s.done?"✓ ":"")+s.title);
+  v.setTextViewText(R.id.title,(s.done?"✓ ":"")+s.title+(s.color==16?"  ·  "+duration:""));
   v.setTextColor(R.id.title,s.done?0xffadb4bd:TEXT[s.color]);
   v.setTextColor(R.id.when,TEXT[s.color]);
-  v.setTextViewText(R.id.when,range);
+  v.setTextViewText(R.id.when,range+(s.color==16?"":"   ·   "+duration));
   v.setViewVisibility(R.id.when,height<50?View.GONE:View.VISIBLE);
   v.setTextViewTextSize(R.id.title,TypedValue.COMPLEX_UNIT_SP,height<28?12:14);
   offset(v,R.id.details,Math.max(0,Math.min(10,(height-(height<50?20:40))/2)));
@@ -62,6 +65,7 @@ final class Timeline {
    row.removeAllViews(R.id.events);
    row.setTextViewText(R.id.hourLabel,time(60*h).replace(":00",""));
    boolean now=minute/60==h;
+   row.setTextColor(R.id.hourLabel,now?0xffff938a:0xffa4abbb);
    row.setViewVisibility(R.id.now,now?View.VISIBLE:View.GONE);
    if(now)offset(row,R.id.now,Math.max(0,Math.min(89,y(minute%60)-3)));
   }

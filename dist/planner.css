@@ -18,3 +18,39 @@
  #head .daily-review{color:var(--accent);font-size:13px;font-weight:600}
  #head h3{min-width:0;overflow:hidden;text-overflow:ellipsis}
 }
+.choices{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:14px 0;padding:0;border:0;min-width:0}
+.choices legend{font-size:13px;margin:0 0 6px}
+.choices label{position:relative;margin:0;cursor:pointer;display:grid;place-items:center}
+.choices input[type=radio]{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer;inset:0;margin:0}
+.choices span{display:grid;place-items:center;width:100%;height:36px;border-radius:10px;color:var(--mut);background:var(--side);pointer-events:none}
+.choices i{display:block;width:20px;height:20px;border-radius:50%}
+.choices label:hover span,.choices input:checked+span{background:var(--hover);color:var(--ink)}
+.choices input:checked+span{box-shadow:inset 0 0 0 2px var(--ink)}
+.choices input:focus-visible+span{outline:2px solid var(--accent)}
+.slot-choice{border:1px solid var(--line);border-radius:14px;margin-top:18px;padding:6px}
+.slot-choice button.nav{color:var(--ink);min-height:46px;margin:0}
+.slot-choice button+button{border-top:1px solid var(--line)}
+.slot-choice small{display:block;padding:0 6px 9px 42px}
+.pause-gap{position:absolute;left:5px;right:4px;overflow:hidden;z-index:1;padding:0;border:0;border-radius:6px;gap:5px;color:var(--mut);font-size:11px;background:repeating-linear-gradient(-45deg,var(--side),var(--side) 5px,var(--line) 5px,var(--line) 6px);touch-action:pan-y}
+.pause-gap svg{height:13px;width:13px}
+.daily-summary{display:grid;gap:6px;background:var(--side);padding:15px 17px;margin:16px 0;border-radius:14px;border:1px solid var(--line)}
+.daily-summary span{font-weight:500;color:var(--mut);font-size:13px}
+.daily-summary strong{font-weight:620;letter-spacing:-.6px;font-size:21px}
+.daily-summary progress{width:100%;height:6px;appearance:none;border:0;border-radius:6px;overflow:hidden;margin:5px 0;background:var(--line);accent-color:#429779}
+.daily-summary progress::-webkit-progress-bar{background:var(--line)}
+.daily-summary progress::-webkit-progress-value{background:#429779}
+.day-answer{padding:14px 0}
+.day-answer .grow{min-width:0;flex:1}
+.day-answer .row{flex-wrap:nowrap;gap:12px}
+.review-symbol{width:37px;height:37px;border-radius:12px;display:grid;place-items:center;background:var(--p);color:var(--c)}
+.day-answer b{font-size:15px}
+.day-answer small{margin:2px 0 0}
+.answers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;gap:3px;background:var(--side);border-radius:12px;margin-top:12px;border:1px solid var(--line)}
+.answers button{min-height:36px;padding:4px 2px;font-size:12px;gap:4px;color:var(--mut)}
+.answers button svg{height:14px;width:14px}
+.answers .picked{background:var(--bg);color:var(--ink);border:1px solid var(--line);box-shadow:0 1px 4px #0001}
+.answers .picked:first-child{background:#d5f4e7;color:#12533b}
+.answers .picked:nth-child(2){background:#fff0cf;color:#74440a}
+dialog form:has(.daily-summary)>.foot{position:sticky;bottom:-16px;background:var(--bg);padding:10px 0}
+dialog form:has(.daily-summary)>.foot button{width:100%;min-height:44px}
+@media(max-width:370px){.answers svg{display:none}.choices{gap:2px}.choices i{width:17px;height:17px}}

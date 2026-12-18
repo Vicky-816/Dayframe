@@ -6,7 +6,7 @@ const I=i=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const palette=['e1ecff 224f9d 538cef','ede6ff 6038a6 9668e6','ffeaca 924d10 eea036','d7f4e5 146448 38b480','e7ebef 405067 8192aa','fce2ee 963365 dc6a9a','ffe3de 9f3930 e76b57','d7f1f5 166577 34a6ba']
 const types=['code','web','book','gym','sun','lotus','video','box'],defaults=['DSA','Web Dev','College','Gym','Daily routine','Nam-Jap','YouTube','Project']
 let db=Locker.take()||{blocks:defaults.map((n,k)=>({n,k,c:k,i:types[k],len:[120,180,60,90,30,30,60,120][k],goal:[120,240,0,60,0,30,0,0][k],count:0})),events:structuredClone(seed),templates:[],snap:15,mode:'Push',h:80,deleted:[],sync:'Draft'}
-if(db.mode!=='Swap')db.mode='Push'
+if(!['Swap','Cut'].includes(db.mode))db.mode='Push'
 const color=k=>{let [p,c,a]=palette[db.blocks[k].c].split(' ');return '--a:#'+a+';--p:'+(db.dark?'color-mix(in srgb,#'+a+' 23%,var(--bg))':'#'+p)+';--c:#'+(db.dark?p:c)}
 const pad=n=>String(n).padStart(2,'0'),iso=x=>x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let x=date(d);x.setDate(x.getDate()+n);return iso(x)},today=()=>iso(new Date()),fmt=(d,o)=>date(d).toLocaleDateString('en-US',o),tm=m=>pad(Math.floor(m/60))+':'+pad(m%60),time=m=>((Math.floor(m/60)%12)||12)+':'+pad(m%60)+(m>=720&&m<1440?' PM':' AM'),dur=m=>(m>=60?Math.floor(m/60)+'h ':'')+(m%60||!m?m%60+'m':''),mins=t=>+t.slice(0,2)*60+ +t.slice(3),days=d=>db.events.filter(e=>e.d===d).sort((a,b)=>a.s-b.s),range=n=>Array.from({length:n},(_,i)=>i)
 let day=today(),month=day.slice(0,7)+'-01',view=1,dates=[],past=[],future=[],sel=[],tt,drag=null
@@ -16,6 +16,7 @@ function change(fn){
  const old=structuredClone(db),prevDay=day,prevMonth=month
  try{
   fn()
+  if(db.breaks)db.breaks=freeBreaks()
   render()
   past.push(old)
   if(past.length>60)past.shift()
@@ -49,7 +50,7 @@ $('#dock').innerHTML='<div id=chips>'+order.map(b=>'<button data-k="'+b.k+'" cla
 $('#chips').scrollLeft=prev;$('#chips').onwheel=e=>{if(e.deltaY)$('#chips').scrollLeft+=e.deltaY}
 $('#head').style.overflow='hidden';$('#head').innerHTML=view==1?B('menu','',"document.body.classList.remove('fold')",'plain reveal','Show top bar')+'<span class=date>'+ +day.slice(-2)+'</span><h3 class=grow>'+fmt(day,{weekday:'long'})+'</h3>'+B('undo','','undo()','plain mobile','Undo change')+B('panel','','toggleInfo()','plain mobile','Overview')+B('check','Review','reviewDay(day)','plain daily-review','Review day')+B('more','','planMenu()','plain','More actions'):'<div style="width:'+(innerWidth<=820?51:58)+'px">'+B('more','','planMenu()','plain','Planning tools')+'</div>'+dates.map(d=>B('',fmt(d,{weekday:'short'})+' '+ +d.slice(-2),"view=1;go('"+d+"')",'plain grow '+(day==d?'active':'')).replace('<button','<button style="flex:1 1 0;padding:5px 0;font-size:12px"')).join('')
 if(view>1){let strip=document.createElement('div');strip.style.cssText='display:flex;align-items:center;min-width:max(100%,'+(view*105+(innerWidth<=820?65:92))+'px);padding-right:12px';strip.append(...$('#head').childNodes);$('#head').append(strip)};grid.style.cssText='height:'+db.h*24+'px;--h:'+db.h+'px;min-width:'+(view>1?view*105:0)+'px'
-grid.innerHTML=range(24).map(i=>'<span class=hour style="top:'+i*db.h+'px">'+time(i*60)+'</span>').join('')+dates.map(d=>'<div class=col data-d="'+d+'">'+layout(days(d))+gapLabels(days(d))+'</div>').join('')
+grid.innerHTML=range(24).map(i=>'<span class=hour style="top:'+i*db.h+'px">'+time(i*60)+'</span>').join('')+dates.map(d=>'<div class=col data-d="'+d+'">'+layout(days(d))+breakLabels(d)+'</div>').join('')
 sc.onscroll=()=>$('#head').scrollLeft=sc.scrollLeft;$('#head').scrollLeft=sc.scrollLeft;nowLine();overview()
  updateHistory()
  if(typeof syncIndicator==='function')syncIndicator()
@@ -80,9 +81,41 @@ document.body.classList.remove('showLeft','showInfo')
 modal.showModal();modal.scrollTop=0}
 const field=(n,key,v,type='text',attrs='')=>'<label>'+n+'<input name="'+key+'" type="'+type+'" value="'+esc(v)+'" '+attrs+'></label>',pick=(n,k,arr,v)=>'<label>'+n+'<select name="'+k+'">'+options(arr,v)+'</select></label>',check=(n,k,v)=>'<label><input name="'+k+'" type=checkbox '+(v?'checked':'')+'> '+n+'</label>',foot=(s='Save',other='')=>'<div class="row foot">'+other+'<span class=grow></span><button class=primary>'+s+'</button></div>',row=s=>'<div class=row>'+s+'</div>'
 function library(){openBox('Block library', '<p>Select a block to change its defaults or pin it to the front.</p>'+db.blocks.map(b=>B(b.i,(b.pin?'★ ':'')+b.n+' · '+dur(b.len),'editBlock('+b.k+')','nav chip').replace('<button','<button style="'+color(b.k)+'"')).join('')+B('plus','New block','editBlock()','plain'))}
+Object.assign(paths,{
+ book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
+ cap:'M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v8',
+ pen:'M4 16L16 4l4 4L8 20l-5 1zM13 7l4 4',
+ music:'M9 17V5l11-2v12M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ coffee:'M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM17 10h2a3 3 0 0 1 0 6h-2M6 3v3m5-3v3m5-3v3',
+ heart:'M12 21 3 12C-2 4 7 0 12 7c5-7 14-3 9 5z',
+ moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z',
+ home:'M3 11l9-8 9 8v10h-7v-7h-4v7H3z',
+ transit:'M5 4q7-2 14 0v14H5zM5 12h14M8 18l-3 4m11-4 3 4M9 15h.1M15 15h.1',
+ food:'M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 21V3q-5 2-5 10h5',
+ target:'M21 12a9 9 0 1 1-9-9M16 12a4 4 0 1 1-4-4M12 12l9-9m-4 0v4h4',
+ work:'M3 7h18v13H3zM8 7V4h8v3M3 12h18M12 11v3',
+ star:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z',
+ run:'M16 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 11l4-3 5 1 3 4h4M13 9l-3 6 5 2v5M10 15l-4 5H2',
+ cloud:'M7 18a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1 0 8z',
+ people:'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a6 5 0 0 1 12 0v2M16 5a4 4 0 0 1 0 7m1 3q5 0 5 6',
+ leaf:'M4 17Q0 5 21 3q0 20-15 16M3 22l12-12'
+})
+types.push('cap','pen','music','coffee','heart','moon','home','transit','food','target','work','star','run','cloud','people','leaf')
+palette.push('dff3ff 135778 38a8df','e8f6ce 406416 8abc45','fff4bf 765a05 d7ad21','ffe0cc 983d0a f47b40','ffdcdf 953045 e85571','f6dfff 7e329a c46be0','e1e3ff 424798 747cf2','efe3d9 70503b b08564')
+const shades=['Blue','Purple','Amber','Green','Slate','Pink','Coral','Teal','Sky','Lime','Gold','Orange','Rose','Orchid','Indigo','Cocoa']
+function appearance(b){
+ function gridChoice(name,key,items,current){
+  return '<fieldset class="choices"><legend>'+name+'</legend>'+items.map((label,i)=>{
+   const icon=key==='i'
+   return '<label title="'+label+'"><input type="radio" name="'+key+'" value="'+(icon?label:i)+'" aria-label="'+label+'" '+(current===(icon?label:i)?'checked':'')+'><span>'+(icon?I(label):'<i style="background:#'+palette[i].split(' ')[2]+'"></i>')+'</span></label>'
+  }).join('')+'</fieldset>'
+ }
+ return gridChoice('Icon','i',types,b.i)+gridChoice('Colour','c',shades,b.c)
+}
+
 function editBlock(k=db.blocks.length){
-let b=db.blocks[k]||{n:'',i:'box',c:k%8,len:60,goal:0,count:0,fresh:Date.now()},colors=['Blue','Purple','Amber','Green','Slate','Pink','Coral','Teal']
-openBox(b.n?'Edit block':'New block',field('Name','n',b.n,'text','required maxlength=40')+row(pick('Icon','i',types,b.i)+pick('Colour','c',colors,colors[b.c]))+row(field('Duration (min)','len',b.len,'number','required min=5 max=1440')+field('Daily goal (min)','goal',b.goal,'number','required min=0 max=1440'))+check('Pin to front','pin',b.pin)+check('Fixed time by default','fixed',b.fixed)+foot(b.n?'Save':'Create block'),f=>{if(!f.n.trim())throw Error('Enter a name');change(()=>db.blocks[k]={...b,k,n:f.n.trim(),len:+f.len,goal:+f.goal,c:colors.indexOf(f.c),i:f.i,pin:!!f.pin,fixed:!!f.fixed});$('#chips').scrollLeft=0})
+let b=db.blocks[k]||{n:'',i:'box',c:k%palette.length,len:60,goal:0,count:0,fresh:Date.now()}
+openBox(b.n?'Edit block':'New block',field('Name','n',b.n,'text','required maxlength=40')+appearance(b)+row(field('Duration (min)','len',b.len,'number','required min=5 max=1440')+field('Daily goal (min)','goal',b.goal,'number','required min=0 max=1440'))+check('Pin to front','pin',b.pin)+check('Fixed time by default','fixed',b.fixed)+foot(b.n?'Save':'Create block'),f=>{if(!f.n.trim())throw Error('Enter a name');change(()=>db.blocks[k]={...b,k,n:f.n.trim(),len:+f.len,goal:+f.goal,c:Number(f.c),i:f.i,pin:!!f.pin,fixed:!!f.fixed});$('#chips').scrollLeft=0})
 }
 function fresh(k,d,s){let b=db.blocks[k];s=Math.min(s,1440-b.len);return {id:uid(),k,n:b.n,d,s,t:s+b.len,fixed:b.fixed}}
 function schedule(k,d=day,s=nextSlot(d,db.blocks[k].len)){editor(fresh(k,d,s))}
@@ -129,6 +162,7 @@ function planMove(e,mode=db.mode){
  const old=find(e.id)
  // Changing only notes, progress or the title must never reflow imported events.
  if(!e.d||sameSlot(old,e))return []
+ if(mode==='Cut')return cutPlan([e])
  if(mode!=='Swap')return pushPlan([e])
  const clash=days(e.d).filter(x=>x.id!==e.id&&hit(x,e))
  if(!clash.length)return []
@@ -140,6 +174,7 @@ function planMove(e,mode=db.mode){
  return [other]
 }
 function applyMoves(moves){
+ if(moves[0]?.parts)return applyCarve(moves)
  for(const x of moves)Object.assign(find(x.id),x,{dirty:true})
 }
 function place(e,mode=db.mode){
@@ -159,7 +194,7 @@ function remove(e){if(db.focus?.id===e.id)throw Error('Finish the active timer b
 function clone(e,d=e.d,s=e.s){return {...fresh(e.k,d,0),n:e.n,note:e.note,s,t:s+e.t-e.s,fixed:e.fixed}}
 function editor(e){
 let old=find(e.id),id="'"+e.id+"'",start=e.s
-openBox(old?'Session details':'Schedule '+db.blocks[e.k].n,field('Session title','n',e.n,'text','required')+field('Date','d',e.d||day,'date','required')+row(field('Start','s',tm(start),'time','required')+field('End','t',tm(e.t%1440),'time','required'))+'<label>Notes<textarea name=note>'+esc(e.note)+'</textarea></label>'+row(pick('Progress','status',['Planned','Completed','Pending','Partial','Skipped'],e.status)+field('Actual minutes','actual',e.actual??'','number','min=0 max=1440'))+check('Lock on timeline','fixed',e.fixed)+(old?row(B('clock','Add break','breakAfter('+id+')')+B('copy','Duplicate','duplicate('+id+')')+B('','Split','splitEvent('+id+')')+B('','Unschedule','unschedule('+id+')')):pick('Repeat','repeat',['Once','Daily for 7 days','Weekly for 4 weeks'],'Once'))+foot('Save',old?B('','Delete','change(()=>remove(find('+id+')))','plain danger'):''),f=>change(()=>{
+openBox(old?'Session details':'Schedule '+db.blocks[e.k].n,field('Session title','n',e.n,'text','required')+field('Date','d',e.d||day,'date','required')+row(field('Start','s',tm(start),'time','required')+field('End','t',tm(e.t%1440),'time','required'))+'<label>Notes<textarea name=note>'+esc(e.note)+'</textarea></label>'+row(pick('Progress','status',['Planned','Completed','Pending','Partial','Skipped'],e.status)+field('Actual minutes','actual',e.actual??'','number','min=0 max=1440'))+check('Lock on timeline','fixed',e.fixed)+(old?row(B('copy','Duplicate','duplicate('+id+')')+B('','Split','splitEvent('+id+')')+B('','Unschedule','unschedule('+id+')')):pick('Repeat','repeat',['Once','Daily for 7 days','Weekly for 4 weeks'],'Once'))+foot('Save',old?B('','Delete','change(()=>remove(find('+id+')))','plain danger'):''),f=>change(()=>{
 if(!f.n.trim())throw Error('Enter a session title.')
 let x={...e,...f,n:f.n.trim(),s:mins(f.s),t:mins(f.t)||1440,fixed:!!f.fixed,actual:f.actual===''?null:+f.actual,status:f.status=='Planned'?'':f.status}
 if(old?.fixed&&x.fixed&&!sameSlot(old,x))throw Error('Unlock the session to change its time.')
@@ -179,7 +214,7 @@ function tray(){openBox('Unscheduled',days('').map(e=>nav('clock',e.n+' · '+dur
 function templates(){return [{n:'Morning routine',a:[fresh(4,day,360),fresh(5,day,390),fresh(0,day,420)]},{n:'Study day',a:[fresh(0,day,420),fresh(1,day,570),fresh(7,day,840),fresh(3,day,1020)]},...db.templates]}
 function saveTemplate(){openBox('Save day as template',field('Template name','n','','text','required maxlength=30')+foot(),f=>change(()=>{if(!days(day).length)throw Error('Add a session first.');db.templates.push({n:f.n,a:days(day).map(e=>clone(e))})}))}
 function applyTemplate(i){let t=templates()[i];openBox(t.n,t.a.map(x=>'<p>'+time(x.s)+' · '+esc(x.n)+'</p>').join('')+field('Add to','d',day,'date','required')+foot('Apply template',i>=2?B('','Delete','change(()=>db.templates.splice('+(i-2)+',1))','plain danger'):''),f=>change(()=>{t.a.forEach(e=>place(clone(e,f.d)));day=f.d;month=day.slice(0,7)+'-01'}))}
-function planMenu(){openBox('Plan your day',nav('menu','Show top bar',"modal.close();document.body.classList.remove('fold')")+row(pick('Snap (minutes)','snap',[5,10,15,30],db.snap)+pick('On conflict','mode',['Push','Swap'],db.mode)+pick('Zoom','h',[60,80,100,120],db.h))+foot('Apply')+'<hr>'+nav('clock','Shift or replan sessions','replan()')+nav('copy','Save day as template','saveTemplate()')+nav('undo','Undo','modal.close();undo()')+nav('redo','Redo','modal.close();undo(false)')+nav('plus','Quick command','openSearch()'),f=>change(()=>{db.snap=+f.snap;db.mode=f.mode;db.h=+f.h}))}
+function planMenu(){openBox('Plan your day',nav('menu','Show top bar',"modal.close();document.body.classList.remove('fold')")+row(pick('Snap (minutes)','snap',[5,10,15,30],db.snap)+pick('On conflict','mode',['Push','Swap','Cut'],db.mode)+pick('Zoom','h',[60,80,100,120],db.h))+foot('Apply')+'<hr>'+nav('clock','Shift or replan sessions','replan()')+nav('copy','Save day as template','saveTemplate()')+nav('undo','Undo','modal.close();undo()')+nav('redo','Redo','modal.close();undo(false)')+nav('plus','Quick command','openSearch()'),f=>change(()=>{db.snap=+f.snap;db.mode=f.mode;db.h=+f.h}))}
 function replan(){openBox('Replan',field('Starting from','s','06:00','time','required')+pick('Action','action',['Shift by minutes','Close gaps','Move to tomorrow'])+field('Minutes (+ or −)','m',30,'number','required')+'<p>Fixed and completed sessions stay in place. Ctrl-click blocks to limit changes to a selection.</p>'+foot('Update plan'),f=>change(()=>{let end=mins(f.s),a=days(day).filter(e=>!e.fixed&&e.status!='Completed'&&e.id!==db.focus?.id&&e.s>=end&&(!sel.length||sel.includes(e.id)));for(let e of a){let n=f.action=='Close gaps'?end-e.s:f.action=='Shift by minutes'?+f.m:0;e.s+=n;e.t+=n;end=e.t;if(f.action=='Move to tomorrow')e.d=add(day,1);e.dirty=true;if(e.s<0||e.t>1440)throw Error('Sessions would cross midnight.')}if(a.some(e=>days(e.d).some(x=>x!==e&&hit(e,x))))throw Error('Conflict with another session. Try a different time.');sel=[]}))}
 function selectedMove(a,x){
  if(sel.length<=1||!a.e||a.edge)return null
@@ -248,8 +283,8 @@ else{let len=x.t-x.s;x.d=col.dataset.d;x.s=Math.max(0,Math.min(m,1440-len));x.t=
 a.out=x;col.insertAdjacentHTML('beforeend',card(x,0,1,true))
 try{
  const group=selectedMove(a,x)
- const moves=group?pushPlan(group):planMove(x)
- const note=!moves.length?'':!group&&db.mode==='Swap'?' · Swap':' · Shift '+moves.length+(moves.length===1?' session':' sessions')
+ const moves=group?(db.mode==='Cut'?cutPlan(group):pushPlan(group)):planMove(x)
+ const note=!moves.length?'':db.mode==='Cut'?' · Cut '+moves.length:!group&&db.mode==='Swap'?' · Swap':' · Shift '+moves.length+(moves.length===1?' session':' sessions')
  dragHint(a,time(x.s)+' – '+time(x.t)+note)
 }catch(err){dragHint(a,err.message)}
 }
@@ -275,7 +310,7 @@ if(!a.out||sameSlot(a.e,a.out))return
 change(()=>{
  const group=selectedMove(a,a.out)
  if(group){
-  applyMoves(pushPlan(group))
+  applyMoves(db.mode==='Cut'?cutPlan(group):pushPlan(group))
   applyMoves(group)
  }else place(a.out)
  sel=[]
@@ -348,7 +383,7 @@ grid.addEventListener('pointerdown',ev=>{
   releaseEmpty()
   if(!target.isConnected||drag||modal.open)return
   openedByHold=ev.pointerType==='touch'
-  chooseSlot(target.dataset.d,Math.min(1440-db.snap,Math.max(0,Math.round(minute/db.snap)*db.snap)))
+  chooseSlot(target.dataset.d,minute)
  },230)}
 })
 window.addEventListener('pointermove',ev=>{
@@ -378,7 +413,7 @@ if(k=='n')editBlock();if(k=='t')go(today());if(k=='w'||k=='d'){view=k=='d'?1:7;r
 if(k=='escape'){clearGesture();sel=[];render()}
 if(k=='delete'&&sel.length)change(()=>{sel.map(find).filter(e=>e&&!e.fixed).forEach(remove);sel=[]})
 if(k==' '&&db.focus&&!e.target.closest?.('button,a,summary')){e.preventDefault();pauseTimer()}}
-function settings(){openBox('Settings',pick('Theme','theme',['Light','Dark'],db.dark?'Dark':'Light')+row(pick('Snap (min)','snap',[5,10,15,30],db.snap)+pick('On conflict','mode',['Push','Swap'],db.mode))+foot('Save settings')+'<hr>'+nav('clock','Android widgets','widgetSetup()')+nav('sync','Google Calendar','syncMenu()')+nav('planner','Export this week (.ics)','exportWeek()')+nav('box','Download backup','download(JSON.stringify({...db,widgetToken:undefined}),\'dayframe.json\')')+'<label>Restore backup on this device<input type=file accept=".json" onchange="restore(this)"></label>'+(localStorage.getItem('dayframe.lock.v1')?nav('box','Download old drafts','Locker.exportOld()'):'')+'<p>Plans are encrypted in this browser. Sign out before sharing your device. Backups are unencrypted. Times use '+esc(Intl.DateTimeFormat().resolvedOptions().timeZone)+'.</p><p>Ctrl-click to select multiple sessions. Alt-drag for exact minutes. Hold an empty time to schedule. Swipe to scroll, hold to drag. Ctrl+K searches and schedules. N creates a block. D and W switch views.</p>',f=>change(()=>{db.dark=f.theme=='Dark';db.snap=+f.snap;db.mode=f.mode}))}
+function settings(){openBox('Settings',pick('Theme','theme',['Light','Dark'],db.dark?'Dark':'Light')+row(pick('Snap (min)','snap',[5,10,15,30],db.snap)+pick('On conflict','mode',['Push','Swap','Cut'],db.mode))+foot('Save settings')+'<hr>'+nav('clock','Android widgets','widgetSetup()')+nav('sync','Google Calendar','syncMenu()')+nav('planner','Export this week (.ics)','exportWeek()')+nav('box','Download backup','download(JSON.stringify({...db,widgetToken:undefined}),\'dayframe.json\')')+'<label>Restore backup on this device<input type=file accept=".json" onchange="restore(this)"></label>'+(localStorage.getItem('dayframe.lock.v1')?nav('box','Download old drafts','Locker.exportOld()'):'')+'<p>Plans are encrypted in this browser. Sign out before sharing your device. Backups are unencrypted. Times use '+esc(Intl.DateTimeFormat().resolvedOptions().timeZone)+'.</p><p>Ctrl-click to select multiple sessions. Alt-drag for exact minutes. Hold empty space to add a block or fill a break. Swipe to scroll, hold to drag. Ctrl+K searches and schedules. N creates a block. D and W switch views.</p>',f=>change(()=>{db.dark=f.theme=='Dark';db.snap=+f.snap;db.mode=f.mode}))}
 function download(data,name){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function exportWeek(){let start=add(day,-((date(day).getDay()+6)%7)),stamp=(d,m)=>(m==1440?add(d,1):d).replaceAll('-','')+'T'+tm(m%1440).replace(':','')+'00'
 download(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Dayframe//Planner//EN',...range(7).flatMap(i=>days(add(start,i))).flatMap(e=>['BEGIN:VEVENT','UID:'+esc(e.id)+'@dayframe','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','SUMMARY:'+e.n.replace(/([,;\\])/g,'\\$1').replace(/[\r\n]/g,' '),'DTSTART:'+stamp(e.d,e.s),'DTEND:'+stamp(e.d,e.t),'END:VEVENT']),'END:VCALENDAR',''].join('\r\n'),'dayframe-'+start+'.ics')}

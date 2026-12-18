@@ -1,34 +1,51 @@
-function gapLabels(a){
- let last=0,out=''
- for(const e of a){
-  const gap=e.s-last
-  if(last&&gap>=5&&gap<=60&&gap*db.h>=780&&view===1)
-   out+='<span class="air" style="top:'+((last+gap/2)*db.h/60)+'px">'+dur(gap)+' free</span>'
-  last=Math.max(last,e.t)
- }
- return out
+// Breaks are free time, never tasks. A later booking consumes only the occupied minutes.
+function subtractRanges(parts,x){
+ return parts.flatMap(([s,t])=>x.s>=t||x.t<=s?[[s,t]]:[...(x.s>s?[[s,x.s]]:[]),...(x.t<t?[[x.t,t]]:[])])
 }
-function breakAfter(id){
- const e=find(id)
- openBox('Break after '+e.n,'<p>Keep time free from '+time(e.t)+'. Later sessions move only if needed. No task is added.</p>'+
- field('Minutes','minutes',15,'number','min=1 max=240 required')+foot('Make space'),f=>{
-  if(change(()=>{
-   const moves=pushPlan([{id:uid(),d:e.d,s:e.t,t:e.t+Number(f.minutes)}])
-   applyMoves(moves)
-  }))toast(f.minutes+' min free from '+time(e.t))
+function freeBreaks(d){
+ return (db.breaks||[]).filter(b=>!d||b.d===d).flatMap(b=>days(b.d).reduce(subtractRanges,[[b.s,b.t]]).map(([s,t])=>({d:b.d,s,t})))
+}
+function breakLabels(d){
+ return freeBreaks(d).map(b=>'<button class="pause-gap" type="button" style="top:'+(b.s*db.h/60)+'px;height:'+((b.t-b.s)*db.h/60)+'px" onclick="removePause(this,'+b.s+')" title="Remove break">'+I('coffee')+'Break · '+dur(b.t-b.s)+'</button>').join('')
+}
+function removePause(el,s){
+ const d=el.closest('.col').dataset.d
+ openBox('Remove break?', '<p>This leaves the time free. Sessions stay in place.</p>'+foot('Remove break'),()=>change(()=>{db.breaks=freeBreaks().filter(b=>b.d!==d||b.s!==s)}))
+}
+function gapFor(a,at){
+ if(a.some(x=>x.s<=at&&at<x.t))return null
+ const before=Math.max(-1,...a.filter(x=>x.t<=at).map(x=>x.t))
+ const after=Math.min(1440,...a.filter(x=>x.s>at).map(x=>x.s))
+ const s=before<0?Math.floor(at):before
+ return {s,t:before>=0&&after<1440&&after-s<=40?after:Math.min(s+15,after)}
+}
+function chooseSlot(d,minute){
+ const at=Math.max(0,Math.min(1439,Math.floor(minute)))
+ const gap=gapFor(days(d),at)
+ const start=Math.min(1440-db.snap,Math.max(0,Math.round(minute/db.snap)*db.snap))
+ const block=nav('plus','Add a block','pickHeldBlock()')
+ const fill=gap?nav('coffee','Fill with break','fillHeldBreak()')+'<small>'+time(gap.s)+' – '+time(gap.t)+' · '+dur(gap.t-gap.s)+'</small>':''
+ openBox(fmt(d,{weekday:'short',month:'short',day:'numeric'})+' · '+time(start),'<div class="slot-choice">'+block+fill+'</div>')
+ window.pickHeldBlock=()=>openSearch(d,start)
+ window.fillHeldBreak=()=>change(()=>{
+  const list=freeBreaks()
+  if(list.some(x=>x.d===d&&hit(x,gap)))throw Error('This gap already has a break.')
+  db.breaks=[...list,{d,...gap}]
  })
 }
 function reviewDay(d=today(),scroll=0){
  const a=days(d),done=a.filter(e=>e.status==='Completed').length
- let html='<p>'+fmt(d,{weekday:'long',month:'short',day:'numeric'})+' · '+done+' of '+a.length+' finished</p>'
- if(a.length)html+='<p>Finished counts toward your goals. Pending lets you choose a time tomorrow.</p>'
- if(!a.length)html+='<p>No sessions planned for this day.</p>'
+ const answered=a.filter(e=>e.status).length
+ const loggedMinutes=a.reduce((total,e)=>total+logged(e),0)
+ let html='<div class="daily-summary"><span>'+fmt(d,{weekday:'long',month:'short',day:'numeric'})+'</span><strong>'+done+' of '+a.length+' finished</strong><progress max="'+(a.length||1)+'" value="'+answered+'"></progress><small>'+answered+' reviewed · '+dur(loggedMinutes)+' logged</small></div>'
+ if(!a.length)html+='<p>No sessions today. You can start planning the next day.</p>'
  for(const [i,e] of a.entries()){
   const link=db.events.find(x=>x.fromSession===e.id)
-  html+='<div class="review-item"><b>'+(e.status==='Completed'?'<s>'+esc(e.n)+'</s>':esc(e.n))+'</b><small>'+time(e.s)+' – '+time(e.t)+(link?' · Rescheduled '+esc(link.d)+' '+time(link.s):'')+'</small><div class=row>'+
-   ['Completed','Pending','Skipped'].map((status,j)=>B('', ['Finished','Pending','Skipped'][j],'answerDay('+i+','+j+')',e.status===status?'primary':'')).join('')+'</div></div>'
+  html+='<div class="review-item day-answer" style="'+color(e.k)+'"><div class="row"><span class="review-symbol">'+I(db.blocks[e.k].i)+'</span><div class=grow><b>'+(e.status==='Completed'?'<s>'+esc(e.n)+'</s>':esc(e.n))+'</b><small>'+time(e.s)+' – '+time(e.t)+' · '+dur(e.t-e.s)+'</small></div></div>'+
+   (link?'<small>Moved to '+esc(link.d)+' · '+time(link.s)+'</small>':'')+
+   '<div class="answers">'+['Completed','Pending','Skipped'].map((status,j)=>B(['check','clock','x'][j],['Finished','Pending','Skipped'][j],'answerDay('+i+','+j+')',e.status===status?'picked':'plain').replace('<button','<button aria-pressed="'+(e.status===status)+'"')).join('')+'</div></div>'
  }
- openBox('Review your day',html+foot('Plan next day'),()=>{view=1;go(add(d,1));sc.scrollTop=db.h*6})
+ openBox('Daily review',html+foot('Plan next day'),()=>{view=1;go(add(d,1));sc.scrollTop=db.h*6})
  modal.scrollTop=scroll
  window.answerDay=(i,j)=>{
   const e=find(a[i].id),y=modal.scrollTop
@@ -42,16 +59,29 @@ function reviewDay(d=today(),scroll=0){
  }
 }
 // Subtract only the intersection. Keep the original Google ID on one surviving piece.
+function cutPlan(slots){
+ const ids=new Set(slots.map(s=>s.id)),edits=[]
+ for(const d of new Set(slots.map(s=>s.d).filter(Boolean))){
+  const group=slots.filter(s=>s.d===d).sort((a,b)=>a.s-b.s)
+  group.forEach((s,i)=>{
+   validateRange(s)
+   if(i&&group[i-1].t>s.s)throw Error('Selected sessions overlap.')
+  })
+  edits.push(...carveMany(days(d).filter(e=>!ids.has(e.id)),group))
+ }
+ return edits
+}
 function carve(a,s,t){
  validateRange({s,t})
+ return carveMany(a,[{s,t}])
+}
+function carveMany(a,slots){
  const edits=[]
  for(const e of a){
-  if(!hit(e,{s,t}))continue
+  if(!slots.some(x=>hit(e,x)))continue
   protect(e)
   if(e.actual||e.status||e.fromSession)throw Error('Choose another time to preserve reviewed or rescheduled work.')
-  const parts=[]
-  if(e.s<s)parts.push([e.s,s])
-  if(e.t>t)parts.push([t,e.t])
+  const parts=slots.reduce(subtractRanges,[[e.s,e.t]])
   if(!parts.length&&(e.g||e.uploadId))throw Error('This covers a whole Google event. Choose a different time.')
   edits.push({e,parts})
  }
@@ -60,10 +90,9 @@ function carve(a,s,t){
 function applyCarve(edits){
  for(const {e,parts} of edits){
   if(!parts.length){e.d='';e.dirty=true;continue}
-  const originalEnd=e.t
   ;[e.s,e.t]=parts[0]
   e.dirty=true
-  if(parts.length===2)db.events.push({...clone(e,e.d,parts[1][0]),t:originalEnd,dirty:true})
+  for(const [s,t] of parts.slice(1))db.events.push({...clone(e,e.d,s),t,dirty:true})
  }
 }
 async function pendingDialog(e,y){
@@ -122,9 +151,9 @@ async function pendingDialog(e,y){
 let feedTimer,feedQueue=Promise.resolve(),lastFeed='',feedError=''
 function widgetItems(){
  const d=today(),end=add(d,7)
- return db.events.filter(e=>e.d>=d&&e.d<end&&e.status!=='Skipped').map(e=>{
+ return [...db.events,...freeBreaks().map(b=>({...b,n:'Break',pause:true}))].filter(e=>e.d>=d&&e.d<end&&e.status!=='Skipped').map(e=>{
   const stamp=m=>{const x=date(e.d);x.setHours(0,m,0,0);return +x}
-  return {start:stamp(e.s),end:stamp(e.t),title:e.n,color:db.blocks[e.k].c,done:e.status==='Completed'}
+  return {start:stamp(e.s),end:stamp(e.t),title:e.n,color:e.pause?16:db.blocks[e.k].c,done:e.status==='Completed'}
  }).sort((a,b)=>a.start-b.start)
 }
 function widgetCall(action){

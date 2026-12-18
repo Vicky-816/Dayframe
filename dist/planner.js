@@ -19,10 +19,10 @@ function freeStart(events,from,len){
  return s+len<=1440?s:null
 }
 function nextSlot(d,len){
- const slots=days(d)
+ const slots=[...days(d),...freeBreaks(d)].sort((a,b)=>a.s-b.s)
  return freeStart(slots,d===today()?clockMinute():360,len)??freeStart(slots,360,len)??freeStart(slots,0,len)??Math.min(600,1440-len)
 }
-function chooseSlot(d,s){openSearch(d,Math.min(Math.max(s,0),1435))}
+
 function parseSchedule(text,d){
  const match=text.match(/^(.+?)\s+(\d{1,2})(?::([0-5]\d))?\s*[-–]\s*(\d{1,2})(?::([0-5]\d))?(?:\s+(today|tomorrow))?$/i)
  if(!match)return
@@ -56,7 +56,7 @@ function openSearch(d=day,at=null){
   }
   const matches=db.blocks.filter(b=>b.n.toLowerCase().includes(q)).sort((a,b)=>Number(b.n.toLowerCase()===q)-Number(a.n.toLowerCase()===q)||Number(!!b.pin)-Number(!!a.pin)||b.count-a.count)
   if(matches.length)label(picking?'Choose a block':'Schedule · '+fmt(d,{month:'short',day:'numeric'}))
-  const slots=days(d)
+  const slots=[...days(d),...freeBreaks(d)].sort((a,b)=>a.s-b.s)
   for(const b of matches){
    const s=at??nextSlot(d,b.len),t=Math.min(1440,s+b.len)
    const conflict=slots.some(e=>hit(e,{s,t}))
@@ -109,13 +109,14 @@ function validateBackup(v){
   (e.actual==null||Number.isFinite(e.actual)&&e.actual>=0)&&(e.note==null||text(e.note))&&
   [e.tag,e.g,e.uploadId].every(x=>x==null||text(x))
  const events=list=>Array.isArray(list)&&list.every(event)&&new Set(list.map(e=>e.id)).size===list.length
- if(!Array.isArray(v.blocks)||v.blocks.length<8||!v.blocks.every((b,i)=>b.k===i&&text(b.n)&&types.includes(b.i)&&integer(b.c,0,7)&&integer(b.len,5,1440)&&integer(b.goal,0,1440))||
+ if(!Array.isArray(v.blocks)||v.blocks.length<8||!v.blocks.every((b,i)=>b.k===i&&text(b.n)&&types.includes(b.i)&&integer(b.c,0,15)&&integer(b.len,5,1440)&&integer(b.goal,0,1440))||
   !events(v.events)||!events(v.deleted)||!Array.isArray(v.templates)||!v.templates.every(t=>text(t.n)&&events(t.a))||
   ![60,80,100,120].includes(v.h)||![5,10,15,30].includes(v.snap))throw Error('Invalid backup')
+ if(v.breaks&&(!Array.isArray(v.breaks)||!v.breaks.every(b=>validDay(b.d)&&integer(b.s,0,1439)&&integer(b.t,b.s+1,1440))))throw Error('Invalid breaks')
  delete v.widgetToken
  delete v.focus
  v.sync='Draft'
- v.mode=v.mode==='Swap'?'Swap':'Push'
+ v.mode=['Swap','Cut'].includes(v.mode)?v.mode:'Push'
  return v
 }
 async function restore(input){

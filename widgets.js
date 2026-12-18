@@ -19,7 +19,7 @@ module.exports=async function widgets(action,body,store,grant,owner,json){
  const items=[]
  for(const x of body.items){
   if(!Number.isSafeInteger(x.start)||!Number.isSafeInteger(x.end)||x.end<=x.start||typeof x.title!=='string')return json(400,{error:'Invalid session'})
-  items.push({start:x.start,end:x.end,title:x.title.slice(0,100),...(Number.isInteger(x.color)&&x.color>=0&&x.color<8?{color:x.color}:{}),done:!!x.done})
+  items.push({start:x.start,end:x.end,title:x.title.slice(0,100),...(Number.isInteger(x.color)&&x.color>=0&&x.color<=16?{color:x.color}:{}),done:!!x.done})
  }
  const token=action==='pair'?crypto.randomBytes(32).toString('hex'):body.token
  const payload=store.encode({generation:grant.generation,owner,digest:hash(token),items},'widgets')

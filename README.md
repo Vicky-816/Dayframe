@@ -23,7 +23,7 @@ Run `npm test` and `node build.mjs` before deploying. Tests use simulated data a
 
 ## Daily review and Android companion
 
-Hold empty space for 230 ms to schedule. Open a session and choose Add break to create free space without a task. Review marks work as finished, pending or skipped. Moving pending work to tomorrow shows a preview before trimming overlapping sessions. Fully covered local drafts go to Unscheduled. Protected work and fully covered Google events block the change. Publish the next day separately if you use Google Calendar.
+Hold empty space for 230 ms to schedule. Hold free time and choose Fill with break. A gap up to 40 minutes fills completely. Longer gaps get 15 minutes after the earlier session. Breaks stay out of completion totals. Tap a break to remove it. Choose Cut under Settings → On conflict to trim overlaps while keeping the rest of the day at its existing times. Review marks work as finished, pending or skipped. Moving pending work to tomorrow shows a preview before trimming overlapping sessions. Fully covered local drafts go to Unscheduled. Protected work and fully covered Google events block the change. Publish the next day separately if you use Google Calendar.
 
 Settings → Android widgets enables a read-only feed from one browser. Pairing replaces the existing reader code. It sends the next seven days already loaded in this browser, including drafts. Open Week view to load Google sessions. The Android 12+ companion uses periodic background refresh and a silent 25/5 timer. Android can delay widget refresh and interval transitions. No notification permission is used. Review is manual.
 

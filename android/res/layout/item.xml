@@ -4,8 +4,8 @@
  <TextView android:id="@+id/hourLabel" android:layout_width="47dp" android:layout_height="wrap_content"
   android:gravity="end" android:paddingEnd="6dp" android:textSize="11sp" android:textColor="#bfc3d0" android:singleLine="true"/>
  <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginLeft="48dp" android:background="#363943">
-  <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginLeft="1dp" android:layout_marginTop="1dp" android:background="#21242b"/>
-  <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="48dp" android:background="#2c2f38"/>
+  <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginLeft="1dp" android:layout_marginTop="1dp" android:background="#1e2129"/>
+  <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="48dp" android:background="#272b34"/>
  </FrameLayout>
  <FrameLayout android:id="@+id/events" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginLeft="52dp" android:layout_marginRight="3dp" android:clipChildren="true"/>
  <LinearLayout android:id="@+id/now" android:visibility="gone" android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginLeft="45dp" android:gravity="center_vertical">
