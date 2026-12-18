@@ -20,13 +20,6 @@ public class Today extends AppWidgetProvider {
   AppWidgetManager.getInstance(c).updateAppWidget(new ComponentName(c,provider),views);
  }
  static String pkg(Context c){return c.getPackageName();}
- static RemoteViews row(Context c,String time,String title,boolean now){
-  RemoteViews item=new RemoteViews(pkg(c),R.layout.item);
-  item.setTextViewText(R.id.when,time);
-  item.setTextViewText(R.id.title,title);
-  item.setTextColor(R.id.title,now?0xffb9b8ff:0xfff7f7fc);
-  return item;
- }
  static void update(Context c,String cmd){
   SharedPreferences p=prefs(c);
   long now=System.currentTimeMillis();
@@ -38,8 +31,7 @@ public class Today extends AppWidgetProvider {
   agenda.setTextViewText(R.id.day,"Today · "+format(now,"EEE d MMM"));
   Intent web=new Intent(Intent.ACTION_VIEW,Uri.parse(HOME));
   agenda.setOnClickPendingIntent(R.id.edit,PendingIntent.getActivity(c,1,web,PendingIntent.FLAG_IMMUTABLE));
-  RemoteViews.RemoteCollectionItems.Builder rows=new RemoteViews.RemoteCollectionItems.Builder();
-  int n=0;
+  ArrayList<Timeline.Slot> slots=new ArrayList<>();
   try{
    JSONArray items=new JSONArray(p.getString("items","[]"));
    for(int i=0;i<items.length();i++){
@@ -50,13 +42,26 @@ public class Today extends AppWidgetProvider {
     if(active)current=item.getString("title");
     if(s>now)next=Math.min(next,s);
     if(t>now)next=Math.min(next,t);
-    rows.addItem(n++,row(c,(active?"Now · ":"")+format(s,"h:mm a")+" – "+format(t,"h:mm a"),
-      (item.optBoolean("done")?"✓ ":"")+item.getString("title"),active));
+    int from=Timeline.minute(s),to=t>=midnight.getTimeInMillis()?1440:Timeline.minute(t);
+    if(to>from)slots.add(new Timeline.Slot(from,to,item.getString("title"),item.optInt("color",-1),item.optBoolean("done")));
    }
   }catch(JSONException invalid){current="Refresh in Dayframe Widgets";}
-  if(n==0)rows.addItem(0,row(c,"",p.contains("token")?"No sessions today":"Pair in Dayframe Widgets",false));
-  agenda.setRemoteAdapter(R.id.agenda,rows.build());
-  write(c,Today.class,agenda);
+  AppWidgetManager widgets=AppWidgetManager.getInstance(c);
+  int[] todayIds=widgets.getAppWidgetIds(new ComponentName(c,Today.class));
+  if(todayIds.length>0){
+   int minute=Timeline.minute(now);
+   if(p.contains("token")){
+    next=Math.min(next,now+300000L-now%300000L);
+   }else agenda.setTextViewText(R.id.day,"Pair in Dayframe Widgets");
+   agenda.setRemoteAdapter(R.id.agenda,Timeline.rows(c,slots,minute));
+   // Jump only on first placement, upgrade or day change. Preserve manual scrolling on refresh.
+   String key=format(now,"yyyyMMdd")+Arrays.toString(todayIds)+p.contains("token");
+   if(!key.equals(p.getString("position",""))){
+    agenda.setScrollPosition(R.id.agenda,Math.min(23,minute/60+1));
+    p.edit().putString("position",key).apply();
+   }
+   widgets.updateAppWidget(todayIds,agenda);
+  }
 
   long end=p.getLong("end",0);
   boolean rest=p.getBoolean("rest",false);

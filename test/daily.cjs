@@ -16,13 +16,14 @@ require.cache[require.resolve('@vercel/blob')]={exports:{
 const store=require('../vault')('test-key','owner')
 const call=(action,body,generation='a')=>require('../widgets')(action,body,store,{generation,sub:'owner'},'owner',(status,data)=>({status,...data}))
 ;(async()=>{
- const items=[{title:'Private plan',start:1,end:2,note:'excluded'}]
+ const items=[{title:'Private plan',color:3,start:1,end:2,note:'excluded'}]
  const {token}=await call('pair',{items})
  assert(!saved.includes('Private plan'))
  assert.equal((await call('feed',{token:'wrong'})).status,401)
  assert.equal((await call('feed',{token},'expired')).status,401)
  const data=await call('feed',{token})
  assert.equal(data.items[0].title,'Private plan')
+ assert.equal(data.items[0].color,3)
  assert(!('note' in data.items[0]))
  assert.equal((await call('updateWidgets',{token,items:[]})).status,200)
  assert.equal((await call('feed',{token})).items.length,0)

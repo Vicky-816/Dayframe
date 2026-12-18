@@ -124,7 +124,7 @@ function widgetItems(){
  const d=today(),end=add(d,7)
  return db.events.filter(e=>e.d>=d&&e.d<end&&e.status!=='Skipped').map(e=>{
   const stamp=m=>{const x=date(e.d);x.setHours(0,m,0,0);return +x}
-  return {start:stamp(e.s),end:stamp(e.t),title:e.n,done:e.status==='Completed'}
+  return {start:stamp(e.s),end:stamp(e.t),title:e.n,color:db.blocks[e.k].c,done:e.status==='Completed'}
  }).sort((a,b)=>a.start-b.start)
 }
 function widgetCall(action){

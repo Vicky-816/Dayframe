@@ -1,4 +1,15 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="9dp">
- <TextView android:id="@+id/when" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#c4c6d4" android:textSize="13sp"/>
- <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#f6f7ff" android:textSize="17sp" android:maxLines="2" android:ellipsize="end"/>
-</LinearLayout>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/hour" android:layout_width="match_parent" android:layout_height="96dp"
+ android:clipChildren="true" android:layoutDirection="ltr">
+ <TextView android:id="@+id/hourLabel" android:layout_width="47dp" android:layout_height="wrap_content"
+  android:gravity="end" android:paddingEnd="6dp" android:textSize="11sp" android:textColor="#bfc3d0" android:singleLine="true"/>
+ <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginLeft="48dp" android:background="#363943">
+  <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginLeft="1dp" android:layout_marginTop="1dp" android:background="#21242b"/>
+  <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="48dp" android:background="#2c2f38"/>
+ </FrameLayout>
+ <FrameLayout android:id="@+id/events" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_marginLeft="52dp" android:layout_marginRight="3dp" android:clipChildren="true"/>
+ <LinearLayout android:id="@+id/now" android:visibility="gone" android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginLeft="45dp" android:gravity="center_vertical">
+  <ImageView android:layout_width="7dp" android:layout_height="7dp" android:src="@drawable/dot"/>
+  <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:background="#d6ff7774"/>
+ </LinearLayout>
+</FrameLayout>
