@@ -20,9 +20,9 @@ require.cache[blobPath]={exports:{
  async del(path,options){assert.equal(options.ifMatch,String(etag));body=null}
 }}
 const handler=require('../api/google')
-async function request(path,method='POST',cookie='',body={},source=origin){
+async function request(path,method='POST',cookie='',body={},source=origin,proof='a'.repeat(64)){
  const res={setHeader(k,v){this[k]=v},status(n){this.code=n;return this},json(data){this.data=data},redirect(n,url){this.url=url}}
- await handler({url:'/api/google?'+path,headers:{host:new URL(origin).host,origin:source,cookie,'x-dayframe':'1'},method,body},res)
+ await handler({url:'/api/google?'+path,headers:{host:new URL(origin).host,origin:source,cookie,'x-dayframe':'1','x-planner-key':proof},method,body},res)
  return res
 }
 const scope='https://www.googleapis.com/auth/calendar.events.owned'
@@ -73,6 +73,12 @@ const read=session=>request('action=events','POST',session,{method:'GET',s:'?sin
  const session=success['Set-Cookie'][1].split(';')[0]
  assert(!session.includes('private-refresh'))
  assert.equal((await request('action=status','GET',session)).data.connected,true)
+ for(const proof of ['', 'b'.repeat(64)]){
+  assert.equal((await request('action=status','GET',session,{},origin,proof)).data.connected,false)
+  assert.equal((await request('action=events','POST',session,{method:'GET',s:'?singleEvents=true'},origin,proof)).code,401)
+ }
+ assert.equal(events,0)
+ assert.equal((await request('action=logout','POST',session))['Set-Cookie'][0].includes('Max-Age=0'),true)
  identity='other'
  assert.equal((await read(session)).code,401)
  assert.equal(events,0)

@@ -28,9 +28,11 @@ module.exports=async function handler(req,res){
  const store=vault(client_secret,owner)
  const cookies=Object.fromEntries((req.headers.cookie||'').split(/; */).map(v=>v.split('=')))
  const ticket=store.decode(cookies[session],'session')
- const setSession=generation=>cookie(session,store.encode({sub:owner,generation,expires:Date.now()+lifetime*1000},'session'),lifetime)
+ const proof=req.headers['x-planner-key']
+ const binding=typeof proof==='string'&&/^[0-9a-f]{64}$/.test(proof)?crypto.createHash('sha256').update(proof).digest('hex'):null
+ const setSession=(generation,bound=binding)=>cookie(session,store.encode({sub:owner,generation,binding:bound,expires:Date.now()+lifetime*1000},'session'),lifetime)
  async function load(){
-  if(ticket?.sub!==owner||!(ticket.expires>Date.now())||!ticket.generation)return null
+  if(!binding||ticket?.binding!==binding||ticket?.sub!==owner||!(ticket.expires>Date.now())||!ticket.generation)return null
   const data=await store.read()
   return data?.sub===owner&&data.generation===ticket.generation?data:null
  }
@@ -46,7 +48,7 @@ module.exports=async function handler(req,res){
  if(req.method==='GET'){
   if(action==='status')return json(200,{configured:true,connected:!!(await load())})
   const state=store.decode(cookies[challenge],'challenge')
-  if(!state?.nonce||state.nonce!==q.get('state')||state.until<Date.now())return back('expired')
+  if(!state?.binding||!state?.nonce||state.nonce!==q.get('state')||state.until<Date.now())return back('expired')
   const clear=cookie(challenge,'',0)
   res.setHeader('Set-Cookie',clear)
   if(!q.get('code'))return back('cancelled')
@@ -57,13 +59,18 @@ module.exports=async function handler(req,res){
   const generation=previous?.sub===owner?previous.generation:random()
   // Exercise offline access on the first Calendar request, then cache until near expiry.
   await store.write({generation,refresh:data.refresh_token,until:0},previous?.etag)
-  res.setHeader('Set-Cookie',[clear,setSession(generation)])
+  res.setHeader('Set-Cookie',[clear,setSession(generation,state.binding)])
   return back('connected')
  }
  if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-dayframe']!=='1')return json(403,{error:'Invalid origin'})
+ if(!binding)return json(401,{error:'Unlock Dayframe first'})
+ if(action==='logout'){
+  res.setHeader('Set-Cookie',[cookie(session,'',0),cookie(challenge,'',0)])
+  return json(200,{connected:false})
+ }
  if(action==='connect'){
   const nonce=random(),verifier=random()
-  res.setHeader('Set-Cookie',cookie(challenge,store.encode({nonce,verifier,until:Date.now()+600000},'challenge'),600))
+  res.setHeader('Set-Cookie',cookie(challenge,store.encode({binding,nonce,verifier,until:Date.now()+600000},'challenge'),600))
   const params=new URLSearchParams({client_id,redirect_uri,scope:'openid '+scope,state:nonce,response_type:'code',access_type:'offline',prompt:'select_account consent',code_challenge_method:'S256',code_challenge:crypto.createHash('sha256').update(verifier).digest('base64url')})
   return json(200,{url:'https://accounts.google.com/o/oauth2/v2/auth?'+params})
  }

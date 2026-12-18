@@ -80,3 +80,10 @@ header,#dock{overflow:hidden;max-height:95px;transition:max-height .24s ease,pad
 .landed{animation:land .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes land{from{clip-path:inset(0 0 96% 0 round 7px);opacity:.5}to{clip-path:inset(0 round 7px);opacity:1}}
 @media(pointer:coarse){.float{margin:-73px 0 0 -95px}}
+html:not(.openPlan) body>:not(#gate):not(script),.openPlan #gate,#gate [hidden]{display:none!important}
+#gate{width:100%;display:grid;place-items:center;padding:24px;background:var(--side);overflow:auto}
+#gate form{max-width:380px;width:100%;padding:28px;border:1px solid var(--line);background:var(--bg);border-radius:16px}
+#gate h1{font-size:24px}#gate p{color:var(--mut);margin:12px 0 22px;line-height:1.55}
+#gate button{width:100%;padding:12px;margin-top:10px}#gate [role=alert]{color:#bf4039;margin-top:10px}
+#saveWarning:not(:empty){position:fixed;top:0;left:0;right:0;z-index:100;background:#8f231f;color:white;padding:12px}
+@media(prefers-color-scheme:dark){#gate{--bg:#24272e;--side:#202329;--line:#424752;--ink:#f7f8fb;--mut:#abb1bd;color:var(--ink);color-scheme:dark}}

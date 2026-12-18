@@ -1,9 +1,9 @@
 let linked=false,busy=false,syncTimeout
 const connected=()=>linked
 function pending(){return [...db.events.filter(e=>e.d&&e.dirty&&dates.includes(e.d)),...db.deleted.filter(e=>dates.includes(e.d))]}
-const googleRequest=(action,body)=>fetch('/api/google?action='+action,{method:'POST',headers:{'Content-Type':'application/json','X-Dayframe':'1'},body:JSON.stringify(body||{})})
+const googleRequest=(action,body)=>fetch('/api/google?action='+action,{method:'POST',headers:{'Content-Type':'application/json','X-Dayframe':'1','X-Planner-Key':Locker.proof()},body:JSON.stringify(body||{})})
 async function checkGoogle(){
- try{const r=await fetch('/api/google?action=status',{cache:'no-store'});let state=await r.json();linked=!!state.connected;return !!state.configured}catch{return false}
+ try{const r=await fetch('/api/google?action=status',{cache:'no-store',headers:{'X-Planner-Key':Locker.proof()}});let state=await r.json();linked=!!state.connected;return !!state.configured}catch{return false}
 }
 async function connectGoogle(){
  const b=$('#connectGoogle');b.disabled=true
@@ -12,17 +12,17 @@ async function connectGoogle(){
  if(r.status===503)throw Error('Google sign-in is waiting for the site owner to finish registration. Your local plan is safe.')
  const data=await r.json()
  if(!r.ok||new URL(data.url).origin!=='https://accounts.google.com')throw Error('Google is unavailable. Try again later.')
- location.assign(data.url)
+ await Locker.flush();location.assign(data.url)
  }catch(e){$('#error').textContent=e.message;b.disabled=false}
 }
 function syncMenu(){
  const p=pending()
  let content='<p>Bring events from your primary calendar into Dayframe. Review changes before publishing them to Google.</p><button type="button" id="connectGoogle" class="primary" onclick="window.connectGoogle()">Connect Google Calendar</button><p>Choose your Google account and approve event access. You can disconnect any time.</p>'
- if(linked)content='<p>Connected to Google Calendar · Primary calendar</p><p>'+p.length+' changes in this view, including '+p.filter(e=>db.deleted.includes(e)).length+' deletions.</p>'+p.map(e=>'<div class=cut>'+(db.deleted.includes(e)?'Delete':e.g?'Update':'Add')+' · '+esc(e.n)+' · '+e.d+'</div>').join('')+row(B('sync','Refresh','syncNow(false)','')+B('','Publish changes','syncNow(true)','primary'))+'<hr>'+pick('Editing mode','mode',['Draft','Live'],db.sync)+'<p>Live automatically sends edits and deletions in the displayed dates while Dayframe is open. All-day, overnight and shared meetings stay in Google.</p>'+foot('Save mode',B('','Disconnect','disconnect()'))
+ if(linked)content='<p>Connected to Google Calendar · Primary calendar</p><p>'+p.length+' changes in this view, including '+p.filter(e=>db.deleted.includes(e)).length+' deletions.</p>'+p.map(e=>'<div class=cut>'+(db.deleted.includes(e)?'Delete':e.g?'Update':'Add')+' · '+esc(e.n)+' · '+e.d+'</div>').join('')+row(B('sync','Refresh','syncNow(false)','')+B('','Publish changes','syncNow(true)','primary'))+'<hr>'+pick('Editing mode','mode',['Draft','Live'],db.sync)+'<p>Live automatically sends edits and deletions in the displayed dates while Dayframe is open. All-day, overnight and shared meetings stay in Google.</p>'+foot('Save mode',B('','Disconnect','disconnect()')+B('','Sign out','signOutDevice()'))
  openBox('Google Calendar',content+'<hr>'+B('planner','Export week (.ics)','exportWeek()')+'<p>Importing a calendar file may duplicate existing Google events.</p>',f=>{if(linked){db.sync=f.mode;save();render();modal.close();queueSync()}})
 }
 async function disconnect(){
- try{let r=await googleRequest('disconnect');if(!r.ok)throw Error();linked=false;db.sync='Draft';save();modal.close();render();toast('Disconnected. Local sessions kept.')}catch{$('#error').textContent='Could not confirm disconnection. Please retry.'}
+ try{let r=await googleRequest('disconnect');if(!r.ok)throw Error();linked=false;db.sync='Draft';await save();await Locker.lock()}catch{$('#error').textContent='Could not confirm disconnection. Please retry.'}
 }
 function queueSync(){if(db.sync=='Live'&&connected()){clearTimeout(syncTimeout);syncTimeout=setTimeout(()=>syncNow(true),1500)}}
 function pullSoon(){if(connected()){clearTimeout(syncTimeout);syncTimeout=setTimeout(()=>syncNow(db.sync=='Live'),500)}}
@@ -71,3 +71,8 @@ checkGoogle().then(()=>{
  else toast('Google connection incomplete. Open Sync to try again.')
  }
 })
+
+async function signOutDevice(){
+ try{await Locker.flush();let r=await googleRequest('logout');if(!r.ok)throw Error();await Locker.lock()}
+ catch{document.getElementById('error').textContent='Sign-out failed. Check your connection and retry.'}
+}
