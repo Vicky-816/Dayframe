@@ -1,22 +1,34 @@
-let token='',expires=0,busy=false,syncTimeout
-const connected=()=>token&&Date.now()<expires
+let linked=false,busy=false,syncTimeout
+const connected=()=>linked
 function pending(){return [...db.events.filter(e=>e.d&&e.dirty&&dates.includes(e.d)),...db.deleted.filter(e=>dates.includes(e.d))]}
-function syncMenu(){
-let p=pending(),client=window.DAYFRAME_GOOGLE_CLIENT_ID||localStorage.googleClient
-openBox('Google Calendar','<p>'+ (connected()?'Connected to your primary calendar.':'Your plan is saved in this browser. Sign in to refresh or publish changes.')+'</p>'+(!connected()?(client?'<input type=hidden name=client value="'+esc(client)+'">':'<details open><summary>One-time Google setup</summary><p>In Google Cloud, enable Google Calendar API, configure OAuth consent and add your account as a test user if required. Create a Web application OAuth client. Add this exact authorized JavaScript origin</p><code style="overflow-wrap:anywhere">'+esc(location.origin)+'</code>'+field('Web client ID (public)','client',localStorage.googleClient||'','text','required placeholder="….apps.googleusercontent.com"')+'</details>')+foot('Connect Google'):'<p>'+p.length+' changes in this view, including '+p.filter(e=>db.deleted.includes(e)).length+' deletions.</p>'+p.map(e=>'<div class=cut>'+(db.deleted.includes(e)?'Delete':e.g?'Update':'Add')+' · '+esc(e.n)+' · '+e.d+'</div>').join('')+row(B('sync','Refresh','syncNow(false)','')+B('','Publish changes','syncNow(true)','primary'))+'<hr>'+pick('Editing mode','mode',['Draft','Live'],db.sync)+'<p>Live sends changes in the displayed dates automatically, including deletions. Sync covers same-day timed events. All-day, overnight and shared meetings stay in Google.</p>'+foot('Save mode',B('','Disconnect','disconnect()')))+ '<hr>'+B('planner','Export week (.ics)','exportWeek()')+'<p>Importing a calendar file may duplicate existing Google events.</p>',f=>{
-if(connected()){db.sync=f.mode;save();render();modal.close();queueSync();return}
-let id=f.client.trim();if(!id.endsWith('.apps.googleusercontent.com'))throw Error('Enter a Google Web client ID.')
-localStorage.googleClient=id
-if(!window.google?.accounts)throw Error('Google sign-in unavailable. Allow accounts.google.com and try again.')
-google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/calendar.events.owned',callback:r=>{if(!r.access_token){$('#error').textContent='Authorization failed';return}token=r.access_token;expires=Date.now()+r.expires_in*1000;db.sync='Draft';syncNow(false)}}).requestAccessToken()
-})
-if(!connected()&&!$('#gis')){let s=document.createElement('script');s.id='gis';s.src='https://accounts.google.com/gsi/client';document.head.append(s)}
+const googleRequest=(action,body)=>fetch('/api/google?action='+action,{method:'POST',headers:{'Content-Type':'application/json','X-Dayframe':'1'},body:JSON.stringify(body||{})})
+async function checkGoogle(){
+ try{const r=await fetch('/api/google?action=status',{cache:'no-store'});let state=await r.json();linked=!!state.connected;return !!state.configured}catch{return false}
 }
-function disconnect(){if(connected())google.accounts.oauth2.revoke(token,()=>{});token='';db.sync='Draft';save();modal.close();render()}
+async function connectGoogle(){
+ const b=$('#connectGoogle');b.disabled=true
+ try{
+ let r=await googleRequest('connect')
+ if(r.status===503)throw Error('Google sign-in is waiting for the site owner to finish registration. Your local plan is safe.')
+ const data=await r.json()
+ if(!r.ok||new URL(data.url).origin!=='https://accounts.google.com')throw Error('Google is unavailable. Try again later.')
+ location.assign(data.url)
+ }catch(e){$('#error').textContent=e.message;b.disabled=false}
+}
+function syncMenu(){
+ const p=pending()
+ let content='<p>Bring events from your primary calendar into Dayframe. Review changes before publishing them to Google.</p><button type="button" id="connectGoogle" class="primary" onclick="connectGoogle()">Connect Google Calendar</button><p>Choose your Google account and approve event access. You can disconnect any time.</p>'
+ if(linked)content='<p>Connected to Google Calendar · Primary calendar</p><p>'+p.length+' changes in this view, including '+p.filter(e=>db.deleted.includes(e)).length+' deletions.</p>'+p.map(e=>'<div class=cut>'+(db.deleted.includes(e)?'Delete':e.g?'Update':'Add')+' · '+esc(e.n)+' · '+e.d+'</div>').join('')+row(B('sync','Refresh','syncNow(false)','')+B('','Publish changes','syncNow(true)','primary'))+'<hr>'+pick('Editing mode','mode',['Draft','Live'],db.sync)+'<p>Live automatically sends edits and deletions in the displayed dates while Dayframe is open. All-day, overnight and shared meetings stay in Google.</p>'+foot('Save mode',B('','Disconnect','disconnect()'))
+ openBox('Google Calendar',content+'<hr>'+B('planner','Export week (.ics)','exportWeek()')+'<p>Importing a calendar file may duplicate existing Google events.</p>',f=>{if(linked){db.sync=f.mode;save();render();modal.close();queueSync()}})
+}
+async function disconnect(){
+ try{let r=await googleRequest('disconnect');if(!r.ok)throw Error();linked=false;db.sync='Draft';save();modal.close();render();toast('Disconnected. Local sessions kept.')}catch{$('#error').textContent='Could not confirm disconnection. Please retry.'}
+}
 function queueSync(){if(db.sync=='Live'&&connected()){clearTimeout(syncTimeout);syncTimeout=setTimeout(()=>syncNow(true),1500)}}
 function pullSoon(){if(connected()){clearTimeout(syncTimeout);syncTimeout=setTimeout(()=>syncNow(db.sync=='Live'),500)}}
 async function api(s='',method='GET',data,tag){
-let r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events'+s,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...(tag?{'If-Match':tag}:{})},body:data?JSON.stringify(data):undefined})
+let r=await googleRequest('events',{s,method,data,tag})
+if(r.status===401){linked=false;db.sync='Draft';throw Error('Reconnect Google Calendar to continue.')}
 if(!r.ok)throw Error(r.status==412?'Event changed in Google. Refresh before publishing.':'Google Calendar returned '+r.status+'. Check your account and permissions.')
 return r.status==204?{}:r.json()}
 async function syncNow(push){
@@ -51,3 +63,11 @@ toast(push?'Changes published':'Calendar refreshed')
 db.sync='Draft';render();save();sc.scrollTop=db.h*6-5;setInterval(nowLine,30000);setInterval(tick,1000);setInterval(()=>{if(connected()&&!modal.open&&!drag&&db.sync=='Live'&&!pending().length)syncNow(false)},300000)
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})
 
+
+checkGoogle().then(()=>{
+ if(location.hash.startsWith('#calendar-')){
+ let state=location.hash.slice(10);history.replaceState(null,'',location.pathname)
+ if(linked&&state==='connected')syncNow(false)
+ else toast('Google connection incomplete. Open Sync to try again.')
+ }
+})

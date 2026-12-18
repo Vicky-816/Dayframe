@@ -1,6 +1,2 @@
-import {writeFileSync} from 'node:fs'
-const id=process.env.GOOGLE_CLIENT_ID
-if(id){
- if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id))throw Error('Invalid web client ID')
- writeFileSync('dist/config.js','window.DAYFRAME_GOOGLE_CLIENT_ID='+JSON.stringify(id))
-}
+import {accessSync} from 'node:fs'
+for(const file of ['index.html','app.js','sync.js','progress.js','style.css'])accessSync('dist/'+file)
