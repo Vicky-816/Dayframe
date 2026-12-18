@@ -20,7 +20,7 @@ h1,h2,h3,p{margin:0}h1{font-size:23px;letter-spacing:-.85px;margin-right:12px;fo
 .sep{height:22px;width:1px;background:var(--line);margin:0 6px}
 #dock{padding:17px 24px;border-bottom:1px solid var(--line);gap:10px}
 #chips{display:flex;gap:9px;overflow:auto;scrollbar-width:none;flex:1}
-.chip,.block{background:var(--p);color:var(--c);border:0;touch-action:none;cursor:grab;user-select:none;font-weight:600}
+.chip,.block{background:var(--p);color:var(--c);border:0;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;cursor:grab;user-select:none;font-weight:600}
 .chip{padding:10px 13px}.chip:hover,.block:hover{background:color-mix(in srgb,var(--p),var(--a) 10%)}
 section{display:flex;flex:1;min-height:0}
 #head{min-height:58px;border-bottom:1px solid var(--line);padding:0 18px;gap:0}
@@ -82,3 +82,6 @@ html:not(.openPlan) body>:not(#gate):not(script),.openPlan #gate,#gate [hidden]{
 #gate button{width:100%;padding:12px;margin-top:10px}#gate [role=alert]{color:#bf4039;margin-top:10px}
 #saveWarning:not(:empty){position:fixed;top:0;left:0;right:0;z-index:100;background:#8f231f;color:white;padding:12px}
 @media(prefers-color-scheme:dark){#gate{--bg:#24272e;--side:#202329;--line:#424752;--ink:#f7f8fb;--mut:#abb1bd;color:var(--ink);color-scheme:dark}}
+
+#chips .chip,.block,.block .handle{touch-action:manipulation}
+.block.held,.chip.held{outline:2px solid var(--a);outline-offset:-2px;cursor:grabbing}

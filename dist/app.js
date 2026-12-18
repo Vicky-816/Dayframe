@@ -4,7 +4,8 @@ planner:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2',library:'M3 3
 const I=i=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(i=='more'?4:1.75)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(paths[i]||paths.box)+'"/></svg>',B=(i,n,a,c='plain',h='')=>'<button type="button" class="'+c+'" title="'+esc(h||n)+'" aria-label="'+esc(h||n)+'" onclick="'+a+'">'+(i?I(i):'')+esc(n)+'</button>',nav=(i,n,a,c='')=>B(i,n,a,'nav plain '+c)
 const palette=['e1ecff 224f9d 538cef','ede6ff 6038a6 9668e6','ffeaca 924d10 eea036','d7f4e5 146448 38b480','e7ebef 405067 8192aa','fce2ee 963365 dc6a9a','ffe3de 9f3930 e76b57','d7f1f5 166577 34a6ba']
 const types=['code','web','book','gym','sun','lotus','video','box'],defaults=['DSA','Web Dev','College','Gym','Daily routine','Nam-Jap','YouTube','Project']
-let db=Locker.take()||{blocks:defaults.map((n,k)=>({n,k,c:k,i:types[k],len:[120,180,60,90,30,30,60,120][k],goal:[120,240,0,60,0,30,0,0][k],count:0})),events:structuredClone(seed),templates:[],snap:15,mode:'Overlap',h:80,deleted:[],sync:'Draft'}
+let db=Locker.take()||{blocks:defaults.map((n,k)=>({n,k,c:k,i:types[k],len:[120,180,60,90,30,30,60,120][k],goal:[120,240,0,60,0,30,0,0][k],count:0})),events:structuredClone(seed),templates:[],snap:15,mode:'Push',h:80,deleted:[],sync:'Draft'}
+if(db.mode!=='Swap')db.mode='Push'
 const color=k=>{let [p,c,a]=palette[db.blocks[k].c].split(' ');return '--a:#'+a+';--p:'+(db.dark?'color-mix(in srgb,#'+a+' 23%,var(--bg))':'#'+p)+';--c:#'+(db.dark?p:c)}
 const pad=n=>String(n).padStart(2,'0'),iso=x=>x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let x=date(d);x.setDate(x.getDate()+n);return iso(x)},today=()=>iso(new Date()),fmt=(d,o)=>date(d).toLocaleDateString('en-US',o),tm=m=>pad(Math.floor(m/60))+':'+pad(m%60),time=m=>((Math.floor(m/60)%12)||12)+':'+pad(m%60)+(m>=720&&m<1440?' PM':' AM'),dur=m=>(m>=60?Math.floor(m/60)+'h ':'')+(m%60||!m?m%60+'m':''),mins=t=>+t.slice(0,2)*60+ +t.slice(3),days=d=>db.events.filter(e=>e.d===d).sort((a,b)=>a.s-b.s),range=n=>Array.from({length:n},(_,i)=>i)
 let day=today(),month=day.slice(0,7)+'-01',view=1,dates=[],past=[],future=[],sel=[],tt,drag=null
@@ -67,6 +68,32 @@ openBox(b.n?'Edit block':'New block',field('Name','n',b.n,'text','required maxle
 function fresh(k,d,s){let b=db.blocks[k];s=Math.min(s,1440-b.len);return {id:uid(),k,n:b.n,d,s,t:s+b.len,fixed:b.fixed}}
 function schedule(k,d=day,s=600){editor(fresh(k,d,s))}
 const find=id=>db.events.find(e=>e.id==id),hit=(a,b)=>a.s<b.t&&b.s<a.t
+// Keep the dropped range intact. Move only collisions, consuming gaps before pushing further.
+function pushConflicts(reserved){
+ const ids=new Set(reserved.map(e=>e.id))
+ for(const d of new Set(reserved.map(e=>e.d).filter(Boolean))){
+  const slots=reserved.filter(e=>e.d===d).sort((a,b)=>a.s-b.s)
+  for(let i=0;i<slots.length;i++){
+   const x=slots[i]
+   if(x.s<0||x.t>1440||x.s>=x.t)throw Error('Keep sessions within the same day.')
+   if(i&&slots[i-1].t>x.s)throw Error('Selected sessions overlap.')
+  }
+  let end=0
+  for(const x of days(d)){
+   if(ids.has(x.id))continue
+   const length=x.t-x.s
+   let start=Math.max(x.s,end)
+   for(const slot of slots){
+    if(start+length<=slot.s)break
+    if(start<slot.t)start=slot.t
+   }
+   if(start===x.s)continue
+   if(x.fixed)throw Error('A locked session blocks this move.')
+   if(start+length>1440)throw Error('This would push a session past midnight.')
+   x.s=start;x.t=start+length;x.dirty=true;end=x.t
+  }
+ }
+}
 function place(e,mode=db.mode){
 if(e.s<0||e.t>1440||e.s>=e.t)throw Error('Choose a time within the same day.')
 let old=find(e.id),a=days(e.d).filter(x=>x.id!=e.id),clash=a.filter(x=>hit(x,e))
@@ -76,7 +103,7 @@ let x=clash[0],other={...x,d:old.d,s:old.s,t:old.s+x.t-x.s}
 if(other.t>1440||other.d==e.d&&hit(e,other)||days(other.d).some(z=>![e.id,x.id].includes(z.id)&&hit(z,other)))throw Error('There isn’t enough space to swap.')
 Object.assign(x,other,{dirty:true})
 }
-if(e.d&&mode=='Push'){let end=e.t;for(let x of a){if(x.t<=e.s)continue;if(x.s>=end)break;if(x.fixed)throw Error('A fixed session blocks this move.');x.t+=end-x.s;x.s=end;end=x.t;x.dirty=true;if(end>1440)throw Error('This would go past midnight.')}}
+if(e.d&&mode!=='Swap'&&clash.length)pushConflicts([e])
 if(old){if(old.g&&!e.d){db.deleted.push({...old,dirty:true});delete e.g;delete e.tag}
 Object.assign(old,e,{dirty:old.dirty||['d','s','t','n','note'].some(k=>(old[k]||'')!=(e[k]||''))});if(!e.g){delete old.g;delete old.tag}}
 else{let b=db.blocks[e.k];b.count++;b.last=Date.now();delete b.fresh;db.events.push({...e,dirty:true})}
@@ -88,18 +115,21 @@ let old=find(e.id),id="'"+e.id+"'",start=e.s
 openBox(old?'Session details':'Schedule '+db.blocks[e.k].n,field('Session title','n',e.n,'text','required')+field('Date','d',e.d||day,'date','required')+row(field('Start','s',tm(start),'time','required')+field('End','t',tm(e.t%1440),'time','required'))+'<label>Notes<textarea name=note>'+esc(e.note)+'</textarea></label>'+row(pick('Progress','status',['Planned','Completed','Partial','Skipped'],e.status)+field('Actual minutes','actual',e.actual??'','number','min=0 max=1440'))+check('Lock on timeline','fixed',e.fixed)+(old?row(B('play','Focus','focusStart('+id+')')+B('copy','Duplicate','duplicate('+id+')')+B('','Split','splitEvent('+id+')')+B('','Unschedule','unschedule('+id+')')):pick('Repeat','repeat',['Once','Daily for 7 days','Weekly for 4 weeks'],'Once'))+foot('Save',old?B('','Delete','change(()=>remove(find('+id+')))','plain danger'):''),f=>change(()=>{let x={...e,...f,s:mins(f.s),t:mins(f.t)||1440,fixed:!!f.fixed,actual:f.actual===''?null:+f.actual,status:f.status=='Planned'?'':f.status};place(x);for(let j=1;j<(f.repeat?.startsWith('Daily')?7:f.repeat?.startsWith('Weekly')?4:1);j++)place(clone(x,add(x.d,j*(f.repeat.startsWith('Daily')?1:7))));day=x.d;month=day.slice(0,7)+'-01'}))
 }
 function duplicate(id){let e=find(id);editor(clone(e,e.d,Math.min(e.t,1440-e.t+e.s)))}
-function splitEvent(id){change(()=>{let e=find(id),m=Math.floor((e.s+e.t)/2),t=e.t;if(t-e.s<10)throw Error('Session too short');e.t=m;e.dirty=true;place({...clone(e,e.d,m),t},'Overlap')})}
+function splitEvent(id){change(()=>{let e=find(id),m=Math.floor((e.s+e.t)/2),t=e.t;if(t-e.s<10)throw Error('Session too short');e.t=m;e.dirty=true;place({...clone(e,e.d,m),t},'Push')})}
 function unschedule(id){change(()=>place({...find(id),d:''}))}
 function tray(){openBox('Unscheduled',days('').map(e=>nav('clock',e.n+' · '+dur(e.t-e.s),"editor(find('"+e.id+"'))")).join('')||'<p>Open a session and choose Unschedule to keep it here for later.</p>')}
 function templates(){return [{n:'Morning routine',a:[fresh(4,day,360),fresh(5,day,390),fresh(0,day,420)]},{n:'Study day',a:[fresh(0,day,420),fresh(1,day,570),fresh(7,day,840),fresh(3,day,1020)]},...db.templates]}
 function saveTemplate(){openBox('Save day as template',field('Template name','n','','text','required maxlength=30')+foot(),f=>change(()=>{if(!days(day).length)throw Error('Add a session first.');db.templates.push({n:f.n,a:days(day).map(e=>clone(e))})}))}
 function applyTemplate(i){let t=templates()[i];openBox(t.n,t.a.map(x=>'<p>'+time(x.s)+' · '+esc(x.n)+'</p>').join('')+field('Add to','d',day,'date','required')+foot('Apply template',i>=2?B('','Delete','change(()=>db.templates.splice('+(i-2)+',1))','plain danger'):''),f=>change(()=>{t.a.forEach(e=>place(clone(e,f.d)));day=f.d;month=day.slice(0,7)+'-01'}))}
-function planMenu(){openBox('Plan your day',nav('menu','Show top bar',"modal.close();document.body.classList.remove('fold')")+row(pick('Snap (minutes)','snap',[5,10,15,30],db.snap)+pick('On conflict','mode',['Overlap','Push','Swap'],db.mode)+pick('Zoom','h',[60,80,100,120],db.h))+foot('Apply')+'<hr>'+nav('clock','Shift or replan sessions','replan()')+nav('copy','Save day as template','saveTemplate()')+nav('undo','Undo','modal.close();undo()')+nav('redo','Redo','modal.close();undo(false)')+nav('plus','Quick command','command()'),f=>change(()=>{db.snap=+f.snap;db.mode=f.mode;db.h=+f.h}))}
+function planMenu(){openBox('Plan your day',nav('menu','Show top bar',"modal.close();document.body.classList.remove('fold')")+row(pick('Snap (minutes)','snap',[5,10,15,30],db.snap)+pick('On conflict','mode',['Push','Swap'],db.mode)+pick('Zoom','h',[60,80,100,120],db.h))+foot('Apply')+'<hr>'+nav('clock','Shift or replan sessions','replan()')+nav('copy','Save day as template','saveTemplate()')+nav('undo','Undo','modal.close();undo()')+nav('redo','Redo','modal.close();undo(false)')+nav('plus','Quick command','command()'),f=>change(()=>{db.snap=+f.snap;db.mode=f.mode;db.h=+f.h}))}
 function replan(){openBox('Replan',field('Starting from','s','06:00','time','required')+pick('Action','action',['Shift by minutes','Close gaps','Move to tomorrow'])+field('Minutes (+ or −)','m',30,'number','required')+'<p>Fixed and completed sessions stay in place. Ctrl-click blocks to limit changes to a selection.</p>'+foot('Update plan'),f=>change(()=>{let end=mins(f.s),a=days(day).filter(e=>!e.fixed&&e.status!='Completed'&&e.s>=end&&(!sel.length||sel.includes(e.id)));for(let e of a){let n=f.action=='Close gaps'?end-e.s:f.action=='Shift by minutes'?+f.m:0;e.s+=n;e.t+=n;end=e.t;if(f.action=='Move to tomorrow')e.d=add(day,1);e.dirty=true;if(e.s<0||e.t>1440)throw Error('Sessions would cross midnight.')}if(a.some(e=>days(e.d).some(x=>x!==e&&hit(e,x))))throw Error('Conflict with another session. Try a different time.');sel=[]}))}
 function command(){openBox('Quick schedule',field('Example: DSA 10-12 tomorrow','q','','text','required')+foot('Schedule'),f=>{let m=f.q.trim().match(/^(.+?) +(\d{1,2}(?::\d\d)?)-(\d{1,2}(?::\d\d)?)( tomorrow)?$/i),b=db.blocks.find(x=>x.n.toLowerCase()==m?.[1].toLowerCase());if(!b)throw Error('Use a saved block name and 24-hour times.');let get=v=>v.includes(':')?mins(v):+v*60;editor({...fresh(b.k,m[4]?add(today(),1):day,0),s:get(m[2]),t:get(m[3])})})}
 let blockClick=false
 document.addEventListener('click',e=>{if(blockClick){e.preventDefault();e.stopImmediatePropagation();blockClick=false}},true)
 document.addEventListener('pointerdown',ev=>{
+ if(ev.pointerType!=='touch'&&!drag)beginDrag(ev)
+})
+function beginDrag(ev){
 if(modal.open||ev.button!==0||ev.target.closest('.actions'))return
 if(!ev.target.closest('aside,[title=Sidebar]'))document.body.classList.remove('showLeft')
 if(!ev.target.closest('#info,[title=Overview],[title="Day overview"]'))document.body.classList.remove('showInfo')
@@ -108,12 +138,12 @@ let e=find(el.dataset.id),edge=ev.target.dataset.edge
 if(e&&(ev.ctrlKey||ev.metaKey||ev.shiftKey)){sel=sel.includes(e.id)?sel.filter(x=>x!=e.id):[...sel,e.id];render();return}
 if(e&&!sel.includes(e.id)){sel=[];document.querySelectorAll('.selected').forEach(x=>x.classList.remove('selected'))}
 drag={el,e,k:+el.dataset.k,edge,x:ev.clientX,y:ev.clientY,offset:ev.clientY-el.getBoundingClientRect().top,p:ev.pointerId}
-})
+}
 function move(ev){
 let a=drag;if(!a||a.p!=ev.pointerId)return
 if(!a.moving&&Math.hypot(ev.clientX-a.x,ev.clientY-a.y)<5)return
 if(a.e?.fixed){drag=null;toast('Unlock this session to move it');return}
-a.moving=true;a.el.setPointerCapture(ev.pointerId);$('.ghost')?.remove();a.out=null
+a.moving=true;if(!a.touch)a.el.setPointerCapture(ev.pointerId);$('.ghost')?.remove();a.out=null
 let rect=sc.getBoundingClientRect(),y=ev.clientY
 if(y<rect.top||y>rect.bottom)return
 if(y<rect.top+8||y>rect.bottom-8){if(!a.entered)a.entered=Date.now();if(Date.now()-a.entered>400)sc.scrollTop+=y<rect.top+8?-7:7}else a.entered=0
@@ -125,25 +155,89 @@ if(a.edge){col=$('.col[data-d="'+x.d+'"]');if(a.edge=='s')x.s=Math.max(0,Math.mi
 else{let len=x.t-x.s;x.d=col.dataset.d;x.s=Math.max(0,Math.min(m,1440-len));x.t=x.s+len}
 a.out=x;col.insertAdjacentHTML('beforeend',card(x,0,1,true))
 }
-document.addEventListener('pointermove',move)
-document.addEventListener('pointercancel',()=>{drag=null;$('.ghost')?.remove()})
-document.addEventListener('pointerup',ev=>{
-let a=drag;drag=null;if(!a)return
-$('.ghost')?.remove()
+function clearGesture(){
+ const a=drag
+ drag=null
+ clearTimeout(a?.hold)
+ a?.el.classList.remove('held')
+ $('.ghost')?.remove()
+}
+document.addEventListener('pointermove',ev=>{if(!drag?.touch)move(ev)})
+document.addEventListener('pointercancel',ev=>{if(!drag?.touch&&drag?.p===ev.pointerId)clearGesture()})
+document.addEventListener('pointerup',ev=>{if(!drag?.touch&&drag?.p===ev.pointerId)drop(ev)})
+function drop(ev){
+ const a=drag
+ clearGesture()
+ if(!a)return
 if(!a.moving){if(a.e)tapSession(a.e,ev);return}
-blockClick=true;setTimeout(()=>blockClick=false,250)
+if(!a.touch){blockClick=true;setTimeout(()=>blockClick=false,250)}
 if(!a.out)return
 change(()=>{let x=a.out
-if(sel.length>1&&a.e&&!a.edge){let delta=x.s-a.e.s,dd=Math.round((date(x.d)-date(a.e.d))/86400000);for(let id of sel){let e=find(id);if(e.fixed)throw Error('Selection includes a fixed block');place({...e,d:add(e.d,dd),s:e.s+delta,t:e.t+delta},'Overlap')}}
+if(sel.length>1&&a.e&&!a.edge){
+ const delta=x.s-a.e.s,dd=Math.round((date(x.d)-date(a.e.d))/86400000)
+ const group=sel.map(id=>{
+  const e=find(id)
+  if(e.fixed)throw Error('Selection includes a fixed block')
+  return {...e,d:add(e.d,dd),s:e.s+delta,t:e.t+delta,dirty:true}
+ })
+ pushConflicts(group)
+ for(const e of group)Object.assign(find(e.id),e)
+}
 else place(x);sel=[]})
-})
+}
+// Let the browser own ordinary scrolling, including swipes starting on a resize handle.
+// A stationary hold arms dragging before the first non-passive touchmove.
+const surface=$('main')
+const touchPoint=(ev,t)=>({target:ev.target,button:0,clientX:t.clientX,clientY:t.clientY,pointerId:t.identifier})
+surface.addEventListener('touchstart',ev=>{
+ if(ev.touches.length!==1){clearGesture();return}
+ if(drag||modal.open)return
+ const t=ev.touches[0]
+ beginDrag(touchPoint(ev,t))
+ const a=drag
+ if(!a)return
+ clearTimeout(pendingTap?.timeout)
+ a.touch=true
+ a.hold=setTimeout(()=>{
+  if(drag!==a)return
+  if(!a.el.isConnected||modal.open)return clearGesture()
+  if(a.e?.fixed){clearGesture();toast('Unlock this session to move it');return}
+  a.armed=true
+  a.el.classList.add('held')
+ },360)
+},{passive:true})
+surface.addEventListener('touchmove',ev=>{
+ const a=drag
+ if(!a?.touch)return
+ const t=ev.touches[0]
+ if(ev.touches.length!==1||t.identifier!==a.p||!ev.cancelable)return clearGesture()
+ if(!a.armed){
+  if(Math.hypot(t.clientX-a.x,t.clientY-a.y)>7)clearGesture()
+  return
+ }
+ ev.preventDefault()
+ move(touchPoint(ev,t))
+},{passive:false})
+surface.addEventListener('touchend',ev=>{
+ const a=drag
+ if(!a?.touch)return
+ const t=ev.changedTouches[0]
+ if(!t||t.identifier!==a.p)return clearGesture()
+ if(a.armed||a.e)ev.preventDefault()
+ if(a.armed&&!a.moving)return clearGesture()
+ if(!a.armed&&Math.hypot(t.clientX-a.x,t.clientY-a.y)>7)return clearGesture()
+ drop(touchPoint(ev,t))
+},{passive:false})
+surface.addEventListener('touchcancel',clearGesture,{passive:true})
+surface.addEventListener('contextmenu',ev=>{if(drag?.touch)ev.preventDefault()})
+window.addEventListener('blur',clearGesture)
 grid.ondblclick=e=>{if(e.target.matches('.col'))schedule(0,e.target.dataset.d,Math.round(e.offsetY*60/db.h/db.snap)*db.snap)}
 document.onkeydown=e=>{if(modal.open)return;let k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey
 if(ctrl&&['k','d','z','y'].includes(k)){e.preventDefault();if(k=='k')command();else if(k=='d'){if(sel.length)duplicate(sel[0]);else toast('Ctrl-click a session first')}else undo(k=='z'&&!e.shiftKey);return}
 if(ctrl||e.altKey)return
 if(k=='enter'&&e.target.dataset.id)editor(find(e.target.dataset.id))
 if(k=='n')editBlock();if(k=='t')go(today());if(k=='w'||k=='d'){view=k=='d'?1:7;render();pullSoon()}
-if(k=='escape'){drag=null;sel=[];render()}
+if(k=='escape'){clearGesture();sel=[];render()}
 if(k=='delete'&&sel.length)change(()=>{sel.map(find).filter(e=>e&&!e.fixed).forEach(remove);sel=[]})
 if(k==' '&&db.focus){e.preventDefault();pauseTimer()}}
 function focusStart(id){if(db.focus&&db.focus.id!==id&&find(db.focus.id)){openBox('Focus in progress',B('clock','Finish current session','finishTimer()','primary foot'));return}if(db.focus?.id===id){modal.close();tick();return}let e=find(id);db.focus={id,sec:(e.t-e.s)*60,start:Date.now(),elapsed:0};save();modal.close();tick()}
@@ -151,9 +245,9 @@ function elapsed(f){return f.elapsed+(f.start?Math.floor((Date.now()-f.start)/10
 function pauseTimer(){let f=db.focus;f.elapsed=elapsed(f);f.start=f.start?0:Date.now();save();tick()}
 function finishTimer(){let f=db.focus,e=find(f.id);change(()=>{delete db.focus;if(e){e.actual=(e.actual??0)+Math.round(elapsed(f)/60);e.status='Completed'}});tick();if(e)editor(e)}
 function tick(){let f=db.focus,x=$('#timer');if(!f||!find(f.id)){x.innerHTML='';return}let left=Math.max(0,f.sec-elapsed(f));x.innerHTML=esc(db.blocks[find(f.id).k].n)+' · '+pad(Math.floor(left/60))+':'+pad(left%60)+B('',f.start?'Pause':'Start','pauseTimer()','')+B('','+5','db.focus.sec+=300;save();tick()','')+B('','Finish','finishTimer()','')}
-function settings(){openBox('Settings',pick('Theme','theme',['Light','Dark'],db.dark?'Dark':'Light')+row(pick('Snap (min)','snap',[5,10,15,30],db.snap)+pick('On conflict','mode',['Overlap','Push','Swap'],db.mode))+foot('Save settings')+'<hr>'+nav('sync','Google Calendar','syncMenu()')+nav('planner','Export this week (.ics)','exportWeek()')+nav('box','Download backup','download(JSON.stringify(db),\'dayframe.json\')')+'<label>Restore backup on this device<input type=file accept=".json" onchange="restore(this)"></label><p>Plans are encrypted in this browser. Auto-lock after 5 minutes. Backups are unencrypted. Times use '+esc(Intl.DateTimeFormat().resolvedOptions().timeZone)+'.</p><p>Ctrl-click to select multiple sessions. Alt-drag for exact minutes. Ctrl+K for quick scheduling. N creates a block. D and W switch views.</p>',f=>change(()=>{db.dark=f.theme=='Dark';db.snap=+f.snap;db.mode=f.mode}))}
+function settings(){openBox('Settings',pick('Theme','theme',['Light','Dark'],db.dark?'Dark':'Light')+row(pick('Snap (min)','snap',[5,10,15,30],db.snap)+pick('On conflict','mode',['Push','Swap'],db.mode))+foot('Save settings')+'<hr>'+nav('sync','Google Calendar','syncMenu()')+nav('planner','Export this week (.ics)','exportWeek()')+nav('box','Download backup','download(JSON.stringify(db),\'dayframe.json\')')+'<label>Restore backup on this device<input type=file accept=".json" onchange="restore(this)"></label><p>Plans are encrypted in this browser. Auto-lock after 5 minutes. Backups are unencrypted. Times use '+esc(Intl.DateTimeFormat().resolvedOptions().timeZone)+'.</p><p>Ctrl-click to select multiple sessions. Alt-drag for exact minutes. Ctrl+K for quick scheduling. N creates a block. D and W switch views.</p>',f=>change(()=>{db.dark=f.theme=='Dark';db.snap=+f.snap;db.mode=f.mode}))}
 function download(data,name){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function exportWeek(){let start=add(day,-((date(day).getDay()+6)%7)),stamp=(d,m)=>(m==1440?add(d,1):d).replaceAll('-','')+'T'+tm(m%1440).replace(':','')+'00'
 download(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Dayframe//Planner//EN',...range(7).flatMap(i=>days(add(start,i))).flatMap(e=>['BEGIN:VEVENT','UID:'+e.id+'@dayframe','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','SUMMARY:'+e.n.replace(/([,;\\])/g,'\\$1').replace(/[\r\n]/g,' '),'DTSTART:'+stamp(e.d,e.s),'DTEND:'+stamp(e.d,e.t),'END:VEVENT']),'END:VCALENDAR',''].join('\r\n'),'dayframe-'+start+'.ics')}
-async function restore(input){try{let v=JSON.parse(await input.files[0].text());if(!v.events.every(e=>/^[a-z0-9-]+$/i.test(e.id)&&v.blocks[e.k]&&Number.isInteger(e.k)&&Number.isFinite(e.t)&&Number.isFinite(e.s))||!v.blocks.every((b,i)=>b.k===i&&palette[b.c])||!Array.isArray(v.templates))throw Error();if(confirm('Replace this browser’s plan with the backup?'))change(()=>{db=v;db.sync='Draft'})}catch{$('#error').textContent='Invalid backup'}}
+async function restore(input){try{let v=JSON.parse(await input.files[0].text());if(!v.events.every(e=>/^[a-z0-9-]+$/i.test(e.id)&&v.blocks[e.k]&&Number.isInteger(e.k)&&Number.isFinite(e.t)&&Number.isFinite(e.s))||!v.blocks.every((b,i)=>b.k===i&&palette[b.c])||!Array.isArray(v.templates))throw Error();if(confirm('Replace this browser’s plan with the backup?'))change(()=>{db=v;db.mode=v.mode==='Swap'?'Swap':'Push';db.sync='Draft'})}catch{$('#error').textContent='Invalid backup'}}
 
