@@ -113,42 +113,29 @@ function move(ev){
 let a=drag;if(!a||a.p!=ev.pointerId)return
 if(!a.moving&&Math.hypot(ev.clientX-a.x,ev.clientY-a.y)<5)return
 if(a.e?.fixed){drag=null;toast('Unlock this session to move it');return}
-if(!a.moving){
- a.moving=true;a.el.setPointerCapture(ev.pointerId)
- a.float=document.createElement('div');a.float.className='float';a.float.style.cssText=color(a.e?.k??a.k)
- a.float.textContent=a.e?.n||db.blocks[a.k].n;document.body.append(a.float)
- a.el.classList.add('lifting')
-}
-a.float.style.transform='translate3d('+(ev.clientX+12)+'px,'+(ev.clientY+12)+'px,0)'
-a.out=null
+a.moving=true;a.el.setPointerCapture(ev.pointerId);$('.ghost')?.remove();a.out=null
 let rect=sc.getBoundingClientRect(),y=ev.clientY
-if(y<rect.top||y>rect.bottom){$('.ghost')?.remove();return}
+if(y<rect.top||y>rect.bottom)return
 if(y<rect.top+8||y>rect.bottom-8){if(!a.entered)a.entered=Date.now();if(Date.now()-a.entered>400)sc.scrollTop+=y<rect.top+8?-7:7}else a.entered=0
 let col=[...grid.querySelectorAll('.col')].find(x=>{let r=x.getBoundingClientRect();return ev.clientX>=r.left&&ev.clientX<=r.right})
-if(!col){$('.ghost')?.remove();return}
+if(!col)return
 let step=ev.altKey?1:db.snap,m=Math.round((y-col.getBoundingClientRect().top-(a.e&&!a.edge?a.offset:0))*60/db.h/step)*step
 let x=a.e?{...a.e}:fresh(a.k,col.dataset.d,0)
 if(a.edge){col=$('.col[data-d="'+x.d+'"]');if(a.edge=='s')x.s=Math.max(0,Math.min(x.t-5,m));else x.t=Math.min(1440,Math.max(x.s+5,m))}
 else{let len=x.t-x.s;x.d=col.dataset.d;x.s=Math.max(0,Math.min(m,1440-len));x.t=x.s+len}
-a.out=x
-let key=x.d+' '+x.s+' '+x.t
-if(key!==a.lastSlot||!$('.ghost')){
- a.float.textContent=x.n+' · '+time(x.s)+' – '+time(x.t)
- a.lastSlot=key;$('.ghost')?.remove();col.insertAdjacentHTML('beforeend',card(x,0,1,true))
-}
+a.out=x;col.insertAdjacentHTML('beforeend',card(x,0,1,true))
 }
 document.addEventListener('pointermove',move)
-document.addEventListener('pointercancel',()=>{finishDrag(drag);drag=null})
+document.addEventListener('pointercancel',()=>{drag=null;$('.ghost')?.remove()})
 document.addEventListener('pointerup',ev=>{
 let a=drag;drag=null;if(!a)return
-finishDrag(a)
+$('.ghost')?.remove()
 if(!a.moving){if(a.e)tapSession(a.e,ev);return}
 blockClick=true;setTimeout(()=>blockClick=false,250)
 if(!a.out)return
 change(()=>{let x=a.out
 if(sel.length>1&&a.e&&!a.edge){let delta=x.s-a.e.s,dd=Math.round((date(x.d)-date(a.e.d))/86400000);for(let id of sel){let e=find(id);if(e.fixed)throw Error('Selection includes a fixed block');place({...e,d:add(e.d,dd),s:e.s+delta,t:e.t+delta},'Overlap')}}
 else place(x);sel=[]})
-let dropped=find(a.out.id);if(dropped&&dropped.s===a.out.s&&dropped.t===a.out.t)document.querySelector('[data-id="'+dropped.id+'"]')?.classList.add('landed')
 })
 grid.ondblclick=e=>{if(e.target.matches('.col'))schedule(0,e.target.dataset.d,Math.round(e.offsetY*60/db.h/db.snap)*db.snap)}
 document.onkeydown=e=>{if(modal.open)return;let k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey
@@ -156,7 +143,7 @@ if(ctrl&&['k','d','z','y'].includes(k)){e.preventDefault();if(k=='k')command();e
 if(ctrl||e.altKey)return
 if(k=='enter'&&e.target.dataset.id)editor(find(e.target.dataset.id))
 if(k=='n')editBlock();if(k=='t')go(today());if(k=='w'||k=='d'){view=k=='d'?1:7;render();pullSoon()}
-if(k=='escape'){finishDrag(drag);drag=null;sel=[];render()}
+if(k=='escape'){drag=null;sel=[];render()}
 if(k=='delete'&&sel.length)change(()=>{sel.map(find).filter(e=>e&&!e.fixed).forEach(remove);sel=[]})
 if(k==' '&&db.focus){e.preventDefault();pauseTimer()}}
 function focusStart(id){if(db.focus&&db.focus.id!==id&&find(db.focus.id)){openBox('Focus in progress',B('clock','Finish current session','finishTimer()','primary foot'));return}if(db.focus?.id===id){modal.close();tick();return}let e=find(id);db.focus={id,sec:(e.t-e.s)*60,start:Date.now(),elapsed:0};save();modal.close();tick()}
@@ -170,5 +157,3 @@ function exportWeek(){let start=add(day,-((date(day).getDay()+6)%7)),stamp=(d,m)
 download(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Dayframe//Planner//EN',...range(7).flatMap(i=>days(add(start,i))).flatMap(e=>['BEGIN:VEVENT','UID:'+e.id+'@dayframe','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','SUMMARY:'+e.n.replace(/([,;\\])/g,'\\$1').replace(/[\r\n]/g,' '),'DTSTART:'+stamp(e.d,e.s),'DTEND:'+stamp(e.d,e.t),'END:VEVENT']),'END:VCALENDAR',''].join('\r\n'),'dayframe-'+start+'.ics')}
 async function restore(input){try{let v=JSON.parse(await input.files[0].text());if(!v.events.every(e=>/^[a-z0-9-]+$/i.test(e.id)&&v.blocks[e.k]&&Number.isInteger(e.k)&&Number.isFinite(e.t)&&Number.isFinite(e.s))||!v.blocks.every((b,i)=>b.k===i&&palette[b.c])||!Array.isArray(v.templates))throw Error();if(confirm('Replace this browser’s plan with the backup?'))change(()=>{db=v;db.sync='Draft'})}catch{$('#error').textContent='Invalid backup'}}
 
-
-function finishDrag(a){a?.float?.remove();a?.el.classList.remove('lifting');$('.ghost')?.remove()}
